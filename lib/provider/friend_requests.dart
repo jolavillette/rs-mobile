@@ -47,21 +47,25 @@ class FriendRequest {
 
 /// The friend requests waiting for an answer, kept on the phone: the core
 /// announces each attempt once and forgets it. A node tries again every few
-/// minutes; it is listed and notified once, and a refused node is not shown
-/// again.
+/// minutes: it is listed once, notified at most once an hour. A refused
+/// request comes back when the node tries again; a blocked node never does.
 class FriendRequests extends ChangeNotifier {
   FriendRequests._();
 
   static final FriendRequests instance = FriendRequests._();
 
   static const _requestsKey = 'friend_requests';
-  static const _refusedKey = 'friend_requests_refused';
+  static const _blockedKey = 'friend_requests_blocked';
+  // Refused nodes were kept out for good by an earlier version: dropped.
+  static const _oldRefusedKey = 'friend_requests_refused';
+  static const _notifyEvery = Duration(hours: 1);
   static const _notificationChannel = 'retroshare_friend_requests';
   // RsAuthSslError::NOT_A_FRIEND
   static const _notAFriend = 5;
 
   final List<FriendRequest> _requests = [];
-  final Set<String> _refused = {};
+  final Set<String> _blocked = {};
+  final Map<String, DateTime> _notified = {};
   bool _listening = false;
   bool _loaded = false;
   AuthToken? _authToken;
@@ -105,7 +109,8 @@ class FriendRequests extends ChangeNotifier {
           );
         }
       }
-      _refused.addAll(prefs.getStringList(_refusedKey) ?? const []);
+      _blocked.addAll(prefs.getStringList(_blockedKey) ?? const []);
+      await prefs.remove(_oldRefusedKey);
       notifyListeners();
     } catch (e) {
       debugPrint('Cannot read the friend requests: $e');
@@ -119,7 +124,7 @@ class FriendRequests extends ChangeNotifier {
         _requestsKey,
         jsonEncode(_requests.map((r) => r.toJson()).toList()),
       );
-      await prefs.setStringList(_refusedKey, _refused.toList());
+      await prefs.setStringList(_blockedKey, _blocked.toList());
     } catch (e) {
       debugPrint('Cannot keep the friend requests: $e');
     }
@@ -130,7 +135,7 @@ class FriendRequests extends ChangeNotifier {
     final sslId = '${event['mSslId'] ?? ''}'.toLowerCase();
     final pgpId = '${event['mPgpId'] ?? ''}'.toUpperCase();
     if (sslId.isEmpty || RegExp(r'^0+$').hasMatch(sslId)) return;
-    if (_refused.contains(sslId)) return;
+    if (_blocked.contains(sslId)) return;
     if (_requests.any((r) => r.sslId == sslId)) return;
 
     final locator = event['mLocator'];
@@ -144,7 +149,11 @@ class FriendRequests extends ChangeNotifier {
     _requests.add(request);
     notifyListeners();
     await _save();
-    await _notify(request);
+    final last = _notified[sslId];
+    if (last == null || request.time.difference(last) >= _notifyEvery) {
+      _notified[sslId] = request.time;
+      await _notify(request);
+    }
   }
 
   Future<void> _notify(FriendRequest request) async {
@@ -207,9 +216,13 @@ class FriendRequests extends ChangeNotifier {
     return true;
   }
 
-  /// Drops the request; later attempts of that node are not shown again.
-  Future<void> refuse(FriendRequest request) async {
-    _refused.add(request.sslId);
+  /// Drops the request; it comes back if the node tries again, as when its
+  /// owner adds us once more.
+  Future<void> refuse(FriendRequest request) => _remove(request);
+
+  /// Drops the request and every later attempt of that node.
+  Future<void> block(FriendRequest request) async {
+    _blocked.add(request.sslId);
     await _remove(request);
   }
 

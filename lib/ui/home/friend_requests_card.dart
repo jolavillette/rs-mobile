@@ -31,7 +31,9 @@ class FriendRequestsCard extends StatelessWidget {
               const SizedBox(height: RsScale.s1),
               Text(
                 'These nodes tried to connect to you without being your '
-                'friends. Accept only the ones you know.',
+                'friends. Accept only the ones you know. Refuse hides a '
+                'request until the node tries again; Block hides the node '
+                'for good.',
                 style: text.bodySmall,
               ),
               for (final request in requests) ...[
@@ -100,6 +102,12 @@ class _RequestRowState extends State<_RequestRow> {
           alignment: WrapAlignment.end,
           spacing: RsScale.s2,
           children: [
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => FriendRequests.instance.block(request),
+              child: const Text('Block'),
+            ),
             OutlinedButton(
               onPressed: _busy
                   ? null
