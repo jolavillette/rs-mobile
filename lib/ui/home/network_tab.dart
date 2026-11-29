@@ -229,7 +229,8 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
       );
 
   /// Friends, each with their nodes (devices) under them, as the desktop's
-  /// friend list: folded at first, a tap on a friend unfolds their nodes.
+  /// friend list: folded at first. A tap on a friend opens their profile,
+  /// the arrow unfolds their nodes; a tap on a node opens that node.
   Widget _networkList(BuildContext context, List<_Friend> friends) {
     if (friends.isEmpty) return _empty(context, 'No friends found');
     final rs = context.rs;
@@ -261,10 +262,15 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
             ),
           ),
           subtitle: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Icon(folded ? Icons.expand_more : Icons.expand_less),
-          onTap: () => setState(() {
-            if (!_unfolded.remove(f.gpgId)) _unfolded.add(f.gpgId);
-          }),
+          trailing: IconButton(
+            tooltip: folded ? 'Show the nodes' : 'Hide the nodes',
+            icon: Icon(folded ? Icons.expand_more : Icons.expand_less),
+            onPressed: () => setState(() {
+              if (!_unfolded.remove(f.gpgId)) _unfolded.add(f.gpgId);
+            }),
+          ),
+          onTap: () =>
+              widget.open('/friend_profile', arguments: {'gpgId': f.gpgId}),
         ),
       );
       if (folded) continue;
