@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/provider/auth.dart';
@@ -101,6 +103,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         ),
       ]);
       final now = DateTime.now();
+      // Debug builds only: the totals came out as zero on the phones while
+      // the core's own census read real figures (bugs.md #1).
+      if (kDebugMode) {
+        debugPrint('Statistics: totals answer ${jsonEncode(responses[0])}');
+      }
       final rawRates = responses[0]['rates'];
       if (rawRates is! Map) throw Exception('Traffic data is unavailable');
       final serviceTraffic = _parseServiceTraffic(
