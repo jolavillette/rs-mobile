@@ -110,7 +110,13 @@ android {
         // which is signed with another key, each with its own profile, and
         // its core listens on another local port.
         debug {
-            applicationIdSuffix ".debug"
+            // RS_DEBUG_SAME_ID=1 in the environment: a debug build under the
+            // release id, only to move a profile into a release install with
+            // run-as (it is re-signed with the release key for that, then
+            // deleted). Never published.
+            if (System.getenv("RS_DEBUG_SAME_ID") != "1") {
+                applicationIdSuffix ".debug"
+            }
             buildConfigField "int", "JSON_API_PORT", "9093"
         }
         release {
