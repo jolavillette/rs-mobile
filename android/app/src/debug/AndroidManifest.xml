@@ -1,7 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="cc.retroshare.retroshare">
     <!-- Flutter needs it to communicate with the running application
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- A debug build installs beside the release one (applicationIdSuffix
+         in build.gradle): its own name tells them apart in the launcher. -->
+    <application
+        android:label="RetroShare Debug"
+        tools:replace="android:label" />
 </manifest>
