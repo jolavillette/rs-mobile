@@ -169,38 +169,25 @@ class FriendRequests extends ChangeNotifier {
     }
   }
 
-  /// The node's name, or its PGP id when it gave none.
-  static String describe(FriendRequest request) => request.nodeName.isNotEmpty
-      ? request.nodeName
-      : 'Node ${request.pgpId.isNotEmpty ? request.pgpId : request.sslId}';
+  /// The node's name, or its PGP id when its certificate names none ("-").
+  static String describe(FriendRequest request) =>
+      request.nodeName.isNotEmpty && request.nodeName != '-'
+          ? request.nodeName
+          : 'Node ${request.pgpId.isNotEmpty ? request.pgpId : request.sslId}';
 
-  /// Adds the node as a friend. With the profile's key already known, as a
-  /// full friend; otherwise as from a short ID: the key comes with the first
-  /// connection and is checked against the PGP id. Then dials it.
+  /// Adds the node as a friend, then dials it. addSslOnlyFriend is the path
+  /// of a short ID: when the profile's key is already known, the core makes
+  /// the node a full friend; otherwise the key comes with the first
+  /// connection and is checked against the PGP id.
   Future<bool> accept(FriendRequest request) async {
     final authToken = _authToken;
     if (authToken == null) return false;
     try {
-      var keyKnown = false;
-      if (request.pgpId.isNotEmpty) {
-        final details = await rsApiCall(
-          '/rsPeers/getGPGDetails',
-          authToken: authToken,
-          params: {'gpg_id': request.pgpId},
-        );
-        keyKnown = details['retval'] == true;
-      }
-      final added = keyKnown
-          ? await rsApiCall(
-              '/rsPeers/addFriend',
-              authToken: authToken,
-              params: {'sslId': request.sslId, 'gpgId': request.pgpId},
-            )
-          : await rsApiCall(
-              '/rsPeers/addSslOnlyFriend',
-              authToken: authToken,
-              params: {'sslId': request.sslId, 'pgpId': request.pgpId},
-            );
+      final added = await rsApiCall(
+        '/rsPeers/addSslOnlyFriend',
+        authToken: authToken,
+        params: {'sslId': request.sslId, 'pgpId': request.pgpId},
+      );
       if (added['retval'] != true) return false;
       unawaited(
         rsApiCall(
