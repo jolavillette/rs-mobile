@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/identity_avatar.dart';
 import 'package:retroshare/common/rs_tokens.dart';
+import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
 import 'package:retroshare/ui/identities/own_identities_list.dart';
@@ -195,11 +196,34 @@ class _PeopleTabState extends State<PeopleTab> {
         child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
       );
 
+  /// What tells identities apart in the list: a contact or not, and who
+  /// signed it (a friend by name, another profile) or that it is
+  /// pseudonymous, tied to no profile.
+  static String _identityKind(
+    Identity identity,
+    Map<String, String> friendNames,
+  ) {
+    final owner = friendNames[(identity.pgpId ?? '').toUpperCase()];
+    final kind = !identity.signed
+        ? 'Pseudonymous'
+        : owner != null
+            ? 'Signed by your friend $owner'
+            : 'Signed by a profile you do not know';
+    return identity.isContact ? 'Contact · $kind' : kind;
+  }
+
   /// Contacts, or every identity known: tap for the profile, the menu to
   /// chat or to add or remove the contact.
   Widget _identityList(BuildContext context, RoomChatLobby roomChat) {
     final ownIds =
         context.watch<Identities>().ownIdentity.map((i) => i.mId).toSet();
+    // The profile names of my friends, by PGP id, to name the owner of an
+    // identity they signed.
+    final friendNames = <String, String>{
+      for (final l in context.watch<FriendLocations>().friendlist)
+        if (l.rsGpgId.isNotEmpty && l.accountName.trim().isNotEmpty)
+          l.rsGpgId.toUpperCase(): l.accountName.trim(),
+    };
     final List<Identity> base;
     if (_filter == _Filter.contacts) {
       base = roomChat.friendsIdsList;
@@ -248,7 +272,7 @@ class _PeopleTabState extends State<PeopleTab> {
           return ListTile(
             leading: IdentityAvatar(identity: identity),
             title: Text(identity.name ?? identity.mId),
-            subtitle: Text(identity.isContact ? 'Contact' : 'Identity'),
+            subtitle: Text(_identityKind(identity, friendNames)),
             onTap: () => widget.open('/profile', arguments: {'id': identity}),
             trailing: PopupMenuButton<String>(
               tooltip: 'Actions',
