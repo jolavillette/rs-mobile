@@ -432,6 +432,8 @@ class SignUpScreenState extends State<SignUpScreen> {
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: Center(
         child: SingleChildScrollView(
+          // Down to above the system navigation bar.
+          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
           child: SizedBox(
             width: 300,
             child: Column(

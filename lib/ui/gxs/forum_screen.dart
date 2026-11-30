@@ -299,7 +299,11 @@ class _ForumThreadScreenState extends State<ForumThreadScreen> {
         ),
       ),
       body: ListView.separated(
-        padding: const EdgeInsets.symmetric(vertical: RsScale.s2),
+        // Down to above the system navigation bar.
+        padding: EdgeInsets.only(
+          top: RsScale.s2,
+          bottom: RsScale.s2 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         itemCount: shown + 1,
         separatorBuilder: (context, index) => const Divider(height: 1),
         itemBuilder: (context, index) {
