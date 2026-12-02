@@ -179,13 +179,11 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
       builder: (context) => AlertDialog(
         title: const Text('Not a home'),
         content: Text(
-          "$name does not save your phone's battery: its RetroShare is too "
-          'old, or it does not accept to be a home.\n'
-          'While RetroShare runs in the background, $name keeps waking your '
-          'phone up, which uses battery and mobile data. Its messages may also '
-          'only arrive when you open the app.\n'
-          'To save your battery and your data, connect your phone to '
-          'home-enabled nodes.',
+          '$name does not act as a home for your phone: its RetroShare is too '
+          'old, or it refuses to. So while RetroShare runs in the background, '
+          '$name keeps waking your phone up, which drains the battery and uses '
+          'mobile data, and its messages may only arrive when you open the '
+          'app. Connect your phone to home-enabled nodes to avoid this.',
         ),
         actions: [
           TextButton(
