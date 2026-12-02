@@ -19,10 +19,10 @@ const int _homeOnly = 1;
 const int _none = 2;
 
 const Map<int, (String, String)> _choices = {
-  _all: ('All messages', 'Every message your home node lets through.'),
+  _all: ('All messages', 'Every message your base node lets through.'),
   _homeOnly: (
     'Announcements only',
-    'Only what your home node itself writes in this room.'
+    'Only what your base node itself writes in this room.'
   ),
   _none: ('None', 'Messages still wait for you in the room.'),
 };
