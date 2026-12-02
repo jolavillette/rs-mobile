@@ -14,7 +14,7 @@ and there is no central server.
 - [Getting started](start.md)
 - [Home](home.md): your RetroShare ID, adding a friend
 - [Network](network.md): your friends' nodes
-- [Homes](homes.md): the friends that save your battery
+- [Bases](homes.md): the friends that save your battery
 - [People](people.md): identities and contacts
 - [Chat](chats.md): chats and chat rooms
 - [Room history](history.md): the lines you missed
@@ -52,9 +52,9 @@ Three notions are worth knowing:
 ## A friend on a desktop
 
 A phone is often asleep, on a mobile network or without a network. A friend
-whose desktop runs RetroShare all the time keeps the phone in touch while it
-sleeps: see [The phone in the background](background.md). Have at least one
-such friend.
+whose desktop runs a recent RetroShare all the time is a [base](homes.md) for
+the phone and keeps it in touch while it sleeps: see
+[The phone in the background](background.md). Have at least one such friend.
 ''',
   'home': '''
 # Home
@@ -84,9 +84,9 @@ chats.
   status message, and the picture of your node.
 - Tap a friend's node for its details: name, node ID, addresses, last
   contact, the version it runs.
-- A battery icon beside a connected node means that it is not a home: it
+- A battery icon beside a connected node means that it is not a base: it
   costs your phone battery and data. Tap it to know more, and see
-  [Homes](homes.md).
+  [Bases](homes.md).
 
 ## Node details
 
@@ -193,23 +193,23 @@ storage, channels most of all. Each page has a button to turn its service
 on; [Permissions](permissions.md) turns them off again.
 ''',
   'homes': '''
-# Homes
+# Bases
 
-A home is a friend's node that saves your phone's battery and mobile data.
-While the app is in the background, the home keeps what can wait and lets
+A base is a friend's node that saves your phone's battery and mobile data.
+While the app is in the background, the base keeps what can wait and lets
 the phone sleep: the phone only wakes up for a few seconds every few
 minutes.
 
 Only recent versions of RetroShare are **phone-friendly**: they can be
-homes, and a node can still refuse to be one. A friend whose RetroShare is
-older is not a home, even if it runs all the time.
+bases, and a node can still refuse to be one. A friend whose RetroShare is
+older is not a base, even if it runs all the time.
 
-In [Network](network.md), a connected node that is not a home shows a
+In [Network](network.md), a connected node that is not a base shows a
 battery icon. While RetroShare runs in the background, such a node keeps
 waking your phone up, which drains the battery and uses mobile data, and
 the messages that come through it may only arrive when you open the app.
-Prefer friends whose nodes are homes, and have at least one: a phone that
-never had a home cannot sleep in the background.
+Prefer friends whose nodes are bases, and have at least one: a phone that
+never had a base cannot sleep in the background.
 
 More in [The phone in the background](background.md).
 ''',
@@ -218,20 +218,20 @@ More in [The phone in the background](background.md).
 
 When you leave the app, RetroShare keeps running in the background, shown by
 a permanent notification. To spare the battery and the mobile data, it
-relies on the phone's [homes](homes.md): friends' nodes recent enough to
-act as homes.
+relies on the phone's [bases](homes.md): friends' nodes recent enough to
+act as bases.
 
-- The phone sleeps. Every few minutes it wakes up briefly to tell its homes
+- The phone sleeps. Every few minutes it wakes up briefly to tell its bases
   that it is still there.
 - A direct or distant chat message, a room line that mentions you and an
   invitation reach the phone at once and show a notification.
-- The other lines of a room are kept by the home and delivered when you open
+- The other lines of a room are kept by the base and delivered when you open
   the app again; the first line after five minutes of silence comes at once,
   with a notification.
-- The lines a home keeps are held in its memory: if the home restarts, ask
+- The lines a base keeps are held in its memory: if the base restarts, ask
   them to your friends, see [Room history](history.md).
 
-Without a home connected, the phone still sleeps, and calls its homes each
+Without a base connected, the phone still sleeps, and calls its bases each
 time it wakes up.
 
 What this costs is shown in [Statistics](statistics.md), tab **Battery**.
@@ -278,7 +278,7 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
 Permissions lists every service the RetroShare core runs on this phone, in
 groups:
 
-- **Needed by the app**: chats, rooms, identities, the link with your homes
+- **Needed by the app**: chats, rooms, identities, the link with your bases
   and what keeps the connections healthy. They cannot be turned off here.
 - **The app can work without**: **Discovery** exchanges addresses, keys and
   versions with your friends. Turned off, the phone no longer learns its

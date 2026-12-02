@@ -169,7 +169,7 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
   }
 
   Widget _notHomeButton(BuildContext context, String name) => IconButton(
-        tooltip: 'Not a home: costs battery',
+        tooltip: 'Not a base: costs battery',
         icon: const Icon(Icons.battery_alert, color: Colors.orange, size: 20),
         onPressed: () => _explainNotHome(context, name),
       );
@@ -178,15 +178,15 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Not a home'),
+        title: const Text('Not a base'),
         content: Text(
-          '$name does not act as a home for your phone: its RetroShare is too '
+          '$name does not act as a base for your phone: its RetroShare is too '
           'old (only recent versions are phone-friendly), or it refuses to. So '
           'while RetroShare runs in the background, '
           '$name keeps waking your phone up, which drains the battery and uses '
           'mobile data. The messages that come through $name may also only '
           'arrive when you open the app. Preferably connect your phone to '
-          'home-enabled nodes to avoid this.',
+          'base-enabled nodes to avoid this.',
         ),
         actions: [
           TextButton(
