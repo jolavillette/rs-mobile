@@ -51,9 +51,10 @@ void configureSelectNotificationSubject(BuildContext context) {
 }
 
 /// Opens what a tapped chat notification names: "room:" and a lobby id,
-/// "distant:" and a distant chat id, or "peer:" and a node id. The Chat tab
-/// comes first, under the chat: Back leads to the other chats, and the tab
-/// is what shows when the chat itself cannot be opened.
+/// "distant:" and a distant chat id, or "peer:" and a node id. The pages
+/// above the home screen close and its Chat tab shows, under the chat: Back
+/// leads to the other chats, and the tab is what shows when the chat itself
+/// cannot be opened.
 Future<void> openChatOfNotification(String target) async {
   final separator = target.indexOf(':');
   final navigator = navigatorKey.currentState;
@@ -70,7 +71,9 @@ Future<void> openChatOfNotification(String target) async {
   final friends =
       Provider.of<FriendLocations>(context, listen: false).friendlist;
 
-  navigator.popUntil((route) => route.isFirst);
+  navigator.popUntil(
+    (route) => HomeScreen.isHomeRoute(route) || route.isFirst,
+  );
   HomeScreen.showChatTab();
   if (id.isEmpty) return;
 
