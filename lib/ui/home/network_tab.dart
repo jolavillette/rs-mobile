@@ -177,24 +177,13 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Not a home node'),
-        content: SingleChildScrollView(
-          child: Text(
-            '$name does not spare this phone: it runs a RetroShare without '
-            'the phone support (MobileLink), or it does not accept to serve '
-            'phones.\n\n'
-            'Battery: with a home, the phone sleeps in the background and only '
-            'wakes up for a short keep-alive every few minutes; the home keeps '
-            'the room traffic for later. A node that is not a home sends '
-            'everything at once: searches, tunnel requests, room traffic, '
-            'heartbeats. Each packet wakes the phone up, which costs battery '
-            'and mobile data as long as this link is up.\n\n'
-            'Messages: when the phone sleeps anyway (another friend is its '
-            'home), this link drops and the phone does not call this node back '
-            'in the background: its messages wait until you open the app.\n\n'
-            'If none of your friends is a home, the phone stays awake in the '
-            'background and the battery drains much faster.',
-          ),
+        title: const Text('Not a home'),
+        content: Text(
+          '$name does not save your phone\'s battery: its RetroShare is too '
+          'old, or it does not accept to be a home.\n\n'
+          'While RetroShare runs in the background, it keeps waking your phone '
+          'up, which uses battery and mobile data. Its messages may also only '
+          'arrive when you open the app.',
         ),
         actions: [
           TextButton(
