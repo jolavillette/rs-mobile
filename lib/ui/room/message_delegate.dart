@@ -89,6 +89,7 @@ class MessageDelegate extends StatelessWidget {
     required this.bubbleTitle,
     this.style = BubbleStyle.bubble,
     this.colourByAuthor = false,
+    this.onQuote,
   });
 
   final String bubbleTitle;
@@ -99,6 +100,10 @@ class MessageDelegate extends StatelessWidget {
   /// nickname, as the desktop colours the nicknames, instead of one colour
   /// for all of them.
   final bool colourByAuthor;
+
+  /// Called with the selected text when the user picks Quote in the menu of
+  /// a selection; no Quote entry without it.
+  final void Function(String text)? onQuote;
 
   @override
   Widget build(BuildContext context) {
@@ -371,8 +376,28 @@ class MessageDelegate extends StatelessWidget {
     });
 
     // A long press selects text, with Android's own Copy / Select all / Share
-    // menu, as in any messenger.
+    // menu, as in any messenger, and Quote.
+    var selected = '';
     return SelectionArea(
+      onSelectionChanged: (content) => selected = content?.plainText ?? '',
+      contextMenuBuilder: (context, selection) {
+        final quote = onQuote;
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: selection.contextMenuAnchors,
+          buttonItems: [
+            ...selection.contextMenuButtonItems,
+            if (quote != null)
+              ContextMenuButtonItem(
+                label: 'Quote',
+                onPressed: () {
+                  final text = selected;
+                  selection.clearSelection();
+                  quote(text);
+                },
+              ),
+          ],
+        );
+      },
       child: Html(
         data: processedContent,
         shrinkWrap: true,

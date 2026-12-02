@@ -1138,6 +1138,23 @@ class MessagesTabState extends State<MessagesTab> {
     });
   }
 
+  /// Puts [text] in the message field quoted as the desktop quotes: each
+  /// line led by "> ", empty lines left out, and a line that is already a
+  /// quote led by one more ">".
+  void _quote(String text) {
+    final lines =
+        text.split(RegExp(r'[\r\n]+')).where((l) => l.trim().isNotEmpty);
+    if (lines.isEmpty) return;
+    final quoted =
+        lines.map((l) => l.startsWith('>') ? '>$l' : '> $l').join('\n');
+    final current = msgController.text;
+    final before = current.isEmpty || current.endsWith('\n') ? '' : '\n';
+    msgController.text = '$current$before$quoted\n';
+    msgController.selection =
+        TextSelection.collapsed(offset: msgController.text.length);
+    _focusNode.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     return WillPopScope(
@@ -1246,6 +1263,7 @@ class MessagesTabState extends State<MessagesTab> {
                           bubbleTitle: bubbleTitle,
                           style: widget.bubbleStyle,
                           colourByAuthor: widget.isRoom ?? false,
+                          onQuote: _quote,
                         );
                       },
                     ),
