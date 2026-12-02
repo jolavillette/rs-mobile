@@ -30,6 +30,18 @@ class HomeScreen extends StatefulWidget {
 
   @override
   HomeScreenState createState() => HomeScreenState();
+
+  // The home screens alive, and the tab asked from outside them.
+  static int _shown = 0;
+  static final ValueNotifier<int?> _tabRequest = ValueNotifier<int?>(null);
+
+  /// Whether the user is logged in, the home screen at the bottom of the
+  /// navigation.
+  static bool get isShown => _shown > 0;
+
+  /// Shows the Chat tab from outside the home screen: a tapped chat
+  /// notification, which then opens the chat itself above it.
+  static void showChatTab() => _tabRequest.value = HomeScreenState._chatTab;
 }
 
 class HomeScreenState extends State<HomeScreen> {
@@ -77,6 +89,8 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    HomeScreen._shown++;
+    HomeScreen._tabRequest.addListener(_onTabRequest);
     _isInit = true;
     _restoreTab();
 
@@ -115,6 +129,13 @@ class HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       debugPrint('Cannot read the last tab: $e');
     }
+  }
+
+  void _onTabRequest() {
+    final tab = HomeScreen._tabRequest.value;
+    if (tab == null || !mounted) return;
+    HomeScreen._tabRequest.value = null;
+    _selectTab(tab);
   }
 
   void _selectTab(int tab) {
@@ -201,6 +222,8 @@ class HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       // Providers might be already disposed during logout/shutdown
     }
+    HomeScreen._tabRequest.removeListener(_onTabRequest);
+    HomeScreen._shown--;
     super.dispose();
   }
 
