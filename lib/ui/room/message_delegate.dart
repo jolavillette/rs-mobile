@@ -375,8 +375,9 @@ class MessageDelegate extends StatelessWidget {
       return match.group(0) ?? '';
     });
 
-    // A long press selects text, with Android's own Copy / Select all / Share
-    // menu, as in any messenger, and Quote.
+    // A long press selects text, with Quote first in the menu, then Android's
+    // own Copy / Share / Select all, as in any messenger: the toolbar shows
+    // its first entries only, the others go behind its three dots.
     var selected = '';
     return SelectionArea(
       onSelectionChanged: (content) => selected = content?.plainText ?? '',
@@ -385,7 +386,6 @@ class MessageDelegate extends StatelessWidget {
         return AdaptiveTextSelectionToolbar.buttonItems(
           anchors: selection.contextMenuAnchors,
           buttonItems: [
-            ...selection.contextMenuButtonItems,
             if (quote != null)
               ContextMenuButtonItem(
                 label: 'Quote',
@@ -395,6 +395,7 @@ class MessageDelegate extends StatelessWidget {
                   quote(text);
                 },
               ),
+            ...selection.contextMenuButtonItems,
           ],
         );
       },
