@@ -200,9 +200,9 @@ While the app is in the background, the home keeps what can wait and lets
 the phone sleep: the phone only wakes up for a few seconds every few
 minutes.
 
-Only recent versions of RetroShare can be homes, and a node can refuse to
-be one. A friend whose RetroShare is older is not a home, even if it runs
-all the time.
+Only recent versions of RetroShare are **phone-friendly**: they can be
+homes, and a node can still refuse to be one. A friend whose RetroShare is
+older is not a home, even if it runs all the time.
 
 In [Network](network.md), a connected node that is not a home shows a
 battery icon. While RetroShare runs in the background, such a node keeps

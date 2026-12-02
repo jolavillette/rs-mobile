@@ -181,7 +181,8 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
         title: const Text('Not a home'),
         content: Text(
           '$name does not act as a home for your phone: its RetroShare is too '
-          'old, or it refuses to. So while RetroShare runs in the background, '
+          'old (only recent versions are phone-friendly), or it refuses to. So '
+          'while RetroShare runs in the background, '
           '$name keeps waking your phone up, which drains the battery and uses '
           'mobile data. The messages that come through $name may also only '
           'arrive when you open the app. Preferably connect your phone to '
