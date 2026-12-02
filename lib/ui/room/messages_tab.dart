@@ -1525,8 +1525,8 @@ class MessagesTabState extends State<MessagesTab> {
                                     color: Theme.of(context).hintColor),
                               ),
                               style: Theme.of(context).textTheme.bodyLarge,
-                              textInputAction: TextInputAction.send,
-                              onSubmitted: (_) => _sendMessage(),
+                              // Enter starts a new line; the button sends.
+                              textInputAction: TextInputAction.newline,
                             ),
                           ),
                         ),
@@ -1662,6 +1662,14 @@ class MessagesTabState extends State<MessagesTab> {
     );
   }
 
+  /// The typed text as the HTML of a chat message, which the desktop and
+  /// this app show as HTML: there a bare line break is a space and a "<"
+  /// opens a tag.
+  static String _textToHtml(String text) =>
+      const HtmlEscape(HtmlEscapeMode.element)
+          .convert(text)
+          .replaceAll(RegExp(r'\r\n|\r|\n'), '<br/>');
+
   Future<void> _sendMessage() async {
     final isRoomChat = widget.isRoom ?? false;
     final hasText = msgController.text.isNotEmpty;
@@ -1680,7 +1688,7 @@ class MessagesTabState extends State<MessagesTab> {
       }
 
       try {
-        var finalMessage = msgController.text;
+        var finalMessage = _textToHtml(msgController.text);
 
         if (hasFile) {
           final fileHash = _attachedFileHash;
