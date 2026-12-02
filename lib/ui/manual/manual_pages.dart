@@ -14,6 +14,7 @@ and there is no central server.
 - [Getting started](start.md)
 - [Home](home.md): your RetroShare ID, adding a friend
 - [Network](network.md): your friends' nodes
+- [Homes](homes.md): the friends that save your battery
 - [People](people.md): identities and contacts
 - [Chat](chats.md): chats and chat rooms
 - [Room history](history.md): the lines you missed
@@ -83,6 +84,9 @@ chats.
   status message, and the picture of your node.
 - Tap a friend's node for its details: name, node ID, addresses, last
   contact, the version it runs.
+- A battery icon beside a connected node means that it is not a home: it
+  costs your phone battery and data. Tap it to know more, and see
+  [Homes](homes.md).
 
 ## Node details
 
@@ -188,13 +192,34 @@ Both services are off at first: synchronizing them costs data, battery and
 storage, channels most of all. Each page has a button to turn its service
 on; [Permissions](permissions.md) turns them off again.
 ''',
+  'homes': '''
+# Homes
+
+A home is a friend's node that saves your phone's battery and mobile data.
+While the app is in the background, the home keeps what can wait and lets
+the phone sleep: the phone only wakes up for a few seconds every few
+minutes.
+
+Only recent versions of RetroShare can be homes, and a node can refuse to
+be one. A friend whose RetroShare is older is not a home, even if it runs
+all the time.
+
+In [Network](network.md), a connected node that is not a home shows a
+battery icon. While RetroShare runs in the background, such a node keeps
+waking your phone up, which drains the battery and uses mobile data, and
+the messages that come through it may only arrive when you open the app.
+Prefer friends whose nodes are homes, and have at least one: a phone that
+never had a home cannot sleep in the background.
+
+More in [The phone in the background](background.md).
+''',
   'background': '''
 # The phone in the background
 
 When you leave the app, RetroShare keeps running in the background, shown by
 a permanent notification. To spare the battery and the mobile data, it
-relies on the friends whose desktop runs RetroShare: they act as the
-phone's **homes**.
+relies on the phone's [homes](homes.md): friends' nodes recent enough to
+act as homes.
 
 - The phone sleeps. Every few minutes it wakes up briefly to tell its homes
   that it is still there.

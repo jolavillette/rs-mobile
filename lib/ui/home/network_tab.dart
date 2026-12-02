@@ -12,6 +12,7 @@ import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/node_avatars.dart';
 import 'package:retroshare/provider/room.dart';
+import 'package:retroshare/ui/manual/manual_screen.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 
 /// The web UI's presence values: 0 offline, 1 away, 2 busy, 3 online,
@@ -169,25 +170,33 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
 
   Widget _notHomeButton(BuildContext context, String name) => IconButton(
         tooltip: 'Not a home: costs battery',
-        icon: Icon(Icons.battery_alert, color: context.rs.warn, size: 20),
+        icon: const Icon(Icons.battery_alert, color: Colors.orange, size: 20),
         onPressed: () => _explainNotHome(context, name),
       );
 
   void _explainNotHome(BuildContext context, String name) {
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Not a home'),
         content: Text(
           '$name does not act as a home for your phone: its RetroShare is too '
           'old, or it refuses to. So while RetroShare runs in the background, '
           '$name keeps waking your phone up, which drains the battery and uses '
-          'mobile data, and its messages may only arrive when you open the '
-          'app. Connect your phone to home-enabled nodes to avoid this.',
+          'mobile data. The messages that come through $name may also only '
+          'arrive when you open the app. Preferably connect your phone to '
+          'home-enabled nodes to avoid this.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              openManual(context, 'homes');
+            },
+            child: const Text('Manual'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('OK'),
           ),
         ],
