@@ -1664,11 +1664,16 @@ class MessagesTabState extends State<MessagesTab> {
 
   /// The typed text as the HTML of a chat message, which the desktop and
   /// this app show as HTML: there a bare line break is a space and a "<"
-  /// opens a tag.
-  static String _textToHtml(String text) =>
-      const HtmlEscape(HtmlEscapeMode.element)
-          .convert(text)
-          .replaceAll(RegExp(r'\r\n|\r|\n'), '<br/>');
+  /// opens a tag. One element holds it all: the desktop drops whatever comes
+  /// before the first tag of a message (RsHtml::formatText), so a text
+  /// starting outside a tag lost its first lines there.
+  static String _textToHtml(String text) {
+    if (text.isEmpty) return '';
+    final html = const HtmlEscape(HtmlEscapeMode.element)
+        .convert(text)
+        .replaceAll(RegExp(r'\r\n|\r|\n'), '<br/>');
+    return '<span>$html</span>';
+  }
 
   Future<void> _sendMessage() async {
     final isRoomChat = widget.isRoom ?? false;
