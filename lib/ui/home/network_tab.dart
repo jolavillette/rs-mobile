@@ -94,6 +94,9 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _startRefresh();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_refreshHomes());
+    });
   }
 
   @override
@@ -124,6 +127,71 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
     unawaited(
       Provider.of<FriendLocations>(context, listen: false)
           .fetchfriendLocation(),
+    );
+    unawaited(_refreshHomes());
+  }
+
+  /// The connected nodes that serve this phone as its home (MobileLink),
+  /// lower case; null until the core answered, or with an older core:
+  /// then no node is flagged.
+  Set<String>? _homes;
+
+  Future<void> _refreshHomes() async {
+    final token =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (token == null) return;
+    try {
+      final answer =
+          await rsApiCall('/rsMobileLink/getHomes', authToken: token);
+      final homes = answer['homes'];
+      if (homes is! List) return;
+      final serving = <String>{
+        for (final home in homes)
+          if (home is Map &&
+              home['mServing'] == true &&
+              home['mPeerId'] is String)
+            (home['mPeerId'] as String).toLowerCase(),
+      };
+      if (mounted) setState(() => _homes = serving);
+    } catch (e) {
+      debugPrint('Cannot read the homes: $e');
+    }
+  }
+
+  /// Whether [node] is connected and does not serve this phone as its home.
+  /// The core knows it of the connected nodes only.
+  bool _notHome(Location node) {
+    final homes = _homes;
+    return homes != null &&
+        node.isOnline &&
+        !homes.contains(node.rsPeerId.toLowerCase());
+  }
+
+  Widget _notHomeButton(BuildContext context, String name) => IconButton(
+        tooltip: 'Not a home: costs battery',
+        icon: Icon(Icons.battery_alert, color: context.rs.warn, size: 20),
+        onPressed: () => _explainNotHome(context, name),
+      );
+
+  void _explainNotHome(BuildContext context, String name) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Not a home'),
+        content: Text(
+          '$name does not act as a home for your phone: its RetroShare is too '
+          'old, or it refuses to. So while RetroShare runs in the background, '
+          '$name keeps waking your phone up, which drains the battery and uses '
+          'mobile data, and its messages may only arrive when you open the '
+          'app. Connect your phone to home-enabled nodes to avoid this.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -229,7 +297,8 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
       );
 
   /// Friends, each with their nodes (devices) under them, as the desktop's
-  /// friend list: folded at first, a tap on a friend unfolds their nodes.
+  /// friend list: folded at first. A tap on a friend opens their profile,
+  /// the arrow unfolds their nodes; a tap on a node opens that node.
   Widget _networkList(BuildContext context, List<_Friend> friends) {
     if (friends.isEmpty) return _empty(context, 'No friends found');
     final rs = context.rs;
@@ -261,10 +330,25 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
             ),
           ),
           subtitle: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Icon(folded ? Icons.expand_more : Icons.expand_less),
-          onTap: () => setState(() {
-            if (!_unfolded.remove(f.gpgId)) _unfolded.add(f.gpgId);
-          }),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (f.locations.any(_notHome))
+                _notHomeButton(
+                  context,
+                  f.locations.length == 1 ? f.name : 'A node of ${f.name}',
+                ),
+              IconButton(
+                tooltip: folded ? 'Show the nodes' : 'Hide the nodes',
+                icon: Icon(folded ? Icons.expand_more : Icons.expand_less),
+                onPressed: () => setState(() {
+                  if (!_unfolded.remove(f.gpgId)) _unfolded.add(f.gpgId);
+                }),
+              ),
+            ],
+          ),
+          onTap: () =>
+              widget.open('/friend_profile', arguments: {'gpgId': f.gpgId}),
         ),
       );
       if (folded) continue;
@@ -301,10 +385,22 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
               style: text.bodySmall,
             ),
             trailing: node.isOnline
-                ? IconButton(
-                    tooltip: 'Chat with this node',
-                    icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                    onPressed: () => _openChat(node),
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_notHome(node))
+                        _notHomeButton(
+                          context,
+                          node.locationName.isEmpty
+                              ? 'This node'
+                              : node.locationName,
+                        ),
+                      IconButton(
+                        tooltip: 'Chat with this node',
+                        icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                        onPressed: () => _openChat(node),
+                      ),
+                    ],
                   )
                 : null,
             onTap: () => widget.open(
