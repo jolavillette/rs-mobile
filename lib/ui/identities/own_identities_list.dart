@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/identity_avatar.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/common/show_dialog.dart';
 import 'package:retroshare/provider/identity.dart';
@@ -88,10 +89,23 @@ class OwnIdentitiesList extends StatelessWidget {
                         open('/updateIdentity', arguments: {'id': identity});
                       case 'delete':
                         showdeleteDialog(context, identity);
+                      case 'link':
+                      case 'linkAsText':
+                        copyIdentityLink(
+                          context,
+                          identity.mId,
+                          identity.name ?? '',
+                          asText: action == 'linkAsText',
+                        );
                     }
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    const PopupMenuItem(value: 'link', child: Text('Copy link')),
+                    const PopupMenuItem(
+                      value: 'linkAsText',
+                      child: Text('Copy link as text'),
+                    ),
                     PopupMenuItem(
                       value: 'delete',
                       enabled: !active,

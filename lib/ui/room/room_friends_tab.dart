@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/identity_avatar.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
@@ -107,6 +108,31 @@ class RoomFriendsTabState extends State<RoomFriendsTab> {
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 _setContact(participant, !participant.isContact);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.link),
+              title: const Text('Copy link'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                copyIdentityLink(
+                  context,
+                  participant.mId,
+                  participant.name ?? '',
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.short_text),
+              title: const Text('Copy link as text'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                copyIdentityLink(
+                  context,
+                  participant.mId,
+                  participant.name ?? '',
+                  asText: true,
+                );
               },
             ),
             ListTile(

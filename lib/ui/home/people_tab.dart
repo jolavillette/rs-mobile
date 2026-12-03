@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/identity_avatar.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
@@ -258,6 +259,14 @@ class _PeopleTabState extends State<PeopleTab> {
                     _startChat(identity);
                   case 'contact':
                     _setContact(identity, !identity.isContact);
+                  case 'link':
+                  case 'linkAsText':
+                    copyIdentityLink(
+                      context,
+                      identity.mId,
+                      identity.name ?? '',
+                      asText: action == 'linkAsText',
+                    );
                 }
               },
               itemBuilder: (_) => [
@@ -269,6 +278,11 @@ class _PeopleTabState extends State<PeopleTab> {
                         ? 'Remove from contacts'
                         : 'Add to contacts',
                   ),
+                ),
+                const PopupMenuItem(value: 'link', child: Text('Copy link')),
+                const PopupMenuItem(
+                  value: 'linkAsText',
+                  child: Text('Copy link as text'),
                 ),
               ],
             ),
