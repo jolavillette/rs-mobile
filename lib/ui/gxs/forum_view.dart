@@ -609,6 +609,29 @@ class _ForumPostScreenState extends State<ForumPostScreen> {
     }
   }
 
+  /// The author and the date; the author opens the identity page, where its
+  /// link can be copied.
+  Widget _byline(BuildContext context, GxsPostMeta post) {
+    final style = TextStyle(fontSize: RsScale.tMeta, color: context.rs.inkDim);
+    final date = gxsDateTime(post.published);
+    final name = Text(widget.names.nameOf(post.authorId), style: style);
+    return Wrap(
+      children: [
+        if (widget.names.identityOf(post.authorId) == null)
+          name
+        else
+          GestureDetector(
+            onTap: () => openIdentityProfile(context, post.authorId),
+            child: Text(
+              widget.names.nameOf(post.authorId),
+              style: style.copyWith(decoration: TextDecoration.underline),
+            ),
+          ),
+        if (date.isNotEmpty) Text(' · $date', style: style),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final rs = context.rs;
@@ -648,13 +671,7 @@ class _ForumPostScreenState extends State<ForumPostScreen> {
               color: rs.ink,
             ),
           ),
-          Text(
-            [
-              widget.names.nameOf(post.authorId),
-              gxsDateTime(post.published),
-            ].where((text) => text.isNotEmpty).join(' · '),
-            style: TextStyle(fontSize: RsScale.tMeta, color: rs.inkDim),
-          ),
+          _byline(context, post),
           const SizedBox(height: RsScale.s3),
           if (post.missing)
             Text(

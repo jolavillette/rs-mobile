@@ -113,7 +113,7 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
         query['msgid'],
       );
     case 'identity':
-      return _openIdentity(context, query['gxsid']);
+      return openIdentityProfile(context, query['gxsid']);
     case 'chat_room':
       return _openRoom(context, query['id'], query['name']);
     case 'person':
@@ -195,7 +195,8 @@ Future<void> _openGxsGroup(
   }
 }
 
-Future<void> _openIdentity(BuildContext context, String? gxsId) async {
+/// Opens the page of the identity [gxsId], where its link can be copied.
+Future<void> openIdentityProfile(BuildContext context, String? gxsId) async {
   final token = _token(context);
   if (token == null) return;
   if (gxsId == null || gxsId.isEmpty) {
