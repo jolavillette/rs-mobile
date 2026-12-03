@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_changes.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
@@ -579,6 +580,14 @@ class _ForumPostScreenState extends State<ForumPostScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(post.title.isEmpty ? '(no title)' : post.title),
+        actions: [
+          IconButton(
+            tooltip: 'Copy link',
+            icon: const Icon(Icons.link),
+            onPressed: () =>
+                copyGxsLink(widget.content, widget.groupId, post.id),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(RsScale.s4),

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
@@ -15,7 +17,9 @@ import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // Links in messages: web addresses and RetroShare links, made clickable and
-// opened in the browser or in the app.
+// opened in the browser or in the app; and the RetroShare links the app
+// makes of its forums, channels, posts, rooms and identities, in the format
+// of the desktop (RetroShareLink.cpp).
 
 /// A web address or a RetroShare link written as plain text in a message:
 /// from http://, https://, www. or retroshare:// to the next space or tag.
@@ -259,5 +263,111 @@ Future<void> openWebLink(BuildContext context, String url) async {
   }
   if (!opened) {
     unawaited(Fluttertoast.showToast(msg: 'No app can open this link'));
+  }
+}
+
+/// [value] percent-encoded as the desktop does (QUrl::toPercentEncoding):
+/// every byte of its UTF-8 but letters, digits and -._~
+String _encode(String value) {
+  final out = StringBuffer();
+  for (final byte in utf8.encode(value)) {
+    final unreserved = (byte >= 0x30 && byte <= 0x39) ||
+        (byte >= 0x41 && byte <= 0x5a) ||
+        (byte >= 0x61 && byte <= 0x7a) ||
+        byte == 0x2d ||
+        byte == 0x2e ||
+        byte == 0x5f ||
+        byte == 0x7e;
+    if (unreserved) {
+      out.writeCharCode(byte);
+    } else {
+      out.write('%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}');
+    }
+  }
+  return out.toString();
+}
+
+/// The link of a forum or a channel, or of one of its posts.
+String gxsLink(
+  GxsContentKind kind,
+  String name,
+  String groupId, [
+  String? postId,
+]) {
+  final host = kind == GxsContentKind.forums ? 'forum' : 'channel';
+  final post = postId == null || postId.isEmpty ? '' : '&msgid=$postId';
+  return 'retroshare://$host?name=${_encode(name)}&id=$groupId$post';
+}
+
+/// The link of a chat room: its lobby id as the core writes a ChatId, "L"
+/// and 16 hexadecimal digits.
+String chatRoomLink(String name, String lobbyId) {
+  final hex = (BigInt.tryParse(lobbyId) ?? BigInt.zero)
+      .toRadixString(16)
+      .toUpperCase()
+      .padLeft(16, '0');
+  return 'retroshare://chat_room?name=${_encode(name)}&id=L$hex';
+}
+
+/// The link of an identity, with its data so that the receiver can use it
+/// before it reaches them through their friends. Null when the core cannot
+/// export it.
+Future<String?> identityLink(
+  AuthToken token,
+  String gxsId,
+  String name,
+) async {
+  final answer = await rsApiCall(
+    '/rsIdentity/exportIdentityLink',
+    authToken: token,
+    params: {'id': gxsId, 'includeGxsData': true, 'baseUrl': ''},
+  );
+  final radix = answer['link'];
+  if (answer['retval'] != true || radix is! String || radix.isEmpty) {
+    return null;
+  }
+  return 'retroshare://identity?gxsid=$gxsId&name=${_encode(name)}'
+      '&groupdata=${_encode(radix)}';
+}
+
+/// Puts [link] in the clipboard, to paste it in a chat, a room or a post.
+Future<void> copyRetroShareLink(String link) async {
+  await Clipboard.setData(ClipboardData(text: link));
+  _say('Link copied');
+}
+
+/// Copies the link of a forum or a channel, or of one of its posts.
+Future<void> copyGxsLink(
+  GxsContent content,
+  String groupId, [
+  String? postId,
+]) async {
+  try {
+    final info = await content.groupInfo(groupId);
+    await copyRetroShareLink(
+      gxsLink(content.kind, info?.group.name ?? '', groupId, postId),
+    );
+  } catch (e) {
+    _say('Cannot make the link: $e');
+  }
+}
+
+/// Copies the link of an identity.
+Future<void> copyIdentityLink(
+  BuildContext context,
+  String gxsId,
+  String name,
+) async {
+  final token = _token(context);
+  if (token == null) return;
+  try {
+    final link = await identityLink(token, gxsId, name);
+    if (link == null) {
+      _say('This identity cannot be shared yet.');
+      return;
+    }
+    await copyRetroShareLink(link);
+  } catch (e) {
+    _say('Cannot make the link: $e');
   }
 }
