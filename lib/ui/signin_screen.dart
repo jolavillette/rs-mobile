@@ -394,6 +394,8 @@ class SignInScreenState extends State<SignInScreen> {
       body: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints viewportConstraints) {
           return SingleChildScrollView(
+            // Down to above the system navigation bar.
+            padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 minHeight: viewportConstraints.maxHeight,

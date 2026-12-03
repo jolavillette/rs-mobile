@@ -10,10 +10,9 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
-import 'package:retroshare/common/identity_avatar.dart';
 import 'package:retroshare/common/nickname_color.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/provider/room.dart';
-import 'package:retroshare/ui/home/add_friend_dialog.dart';
 import 'package:retroshare/ui/room/voice_message_widget.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:video_player/video_player.dart';
@@ -88,15 +87,23 @@ class MessageDelegate extends StatelessWidget {
     super.key,
     required this.data,
     required this.bubbleTitle,
-    this.author,
     this.style = BubbleStyle.bubble,
+    this.colourByAuthor = false,
+    this.onQuote,
   });
 
-  /// The author of a room message, whose avatar is drawn beside it.
-  final Identity? author;
   final String bubbleTitle;
   final ChatMessage data;
   final BubbleStyle style;
+
+  /// In a chat room: the others' bubbles and names take the colour of their
+  /// nickname, as the desktop colours the nicknames, instead of one colour
+  /// for all of them.
+  final bool colourByAuthor;
+
+  /// Called with the selected text when the user picks Quote in the menu of
+  /// a selection; no Quote entry without it.
+  final void Function(String text)? onQuote;
 
   @override
   Widget build(BuildContext context) {
@@ -117,26 +124,26 @@ class MessageDelegate extends StatelessWidget {
     final messageContent = data.msg ?? '';
 
     final isIncoming = data.incoming ?? true;
-    final isLobby = data.isLobbyMessage();
 
     // RetroShare Chat Flags
-    const rsChatFlagsHistory = 0x0004;
     const rsChatFlagsSystem = 0x0008;
 
-    final isHistory = ((data.chatflags ?? 0) & rsChatFlagsHistory) != 0;
     final isSystem = ((data.chatflags ?? 0) & rsChatFlagsSystem) != 0;
     final isOffline = data.online == false;
 
-    // Determine colors based on flags and state
+    // Determine colors based on flags and state. A line reloaded from the
+    // history (when the chat opens, or retrieved from friends) keeps the
+    // colours of its side: in a room nearly every line comes from there.
     Color bubbleColor;
     Color borderColor;
 
-    if (isHistory) {
-      bubbleColor = const Color(0xFFE5E5E5);
-      borderColor = const Color(0xFFB0B0B0);
-    } else if (isSystem) {
+    if (isSystem) {
       bubbleColor = const Color(0xFFFFD43D);
       borderColor = const Color(0xFFC9A200);
+    } else if (isIncoming && colourByAuthor) {
+      final colours = nicknameBubbleColors(bubbleTitle);
+      bubbleColor = colours.fill;
+      borderColor = colours.border;
     } else if (isIncoming) {
       bubbleColor = context.rs.selectSoft;
       borderColor = context.rs.brand;
@@ -149,85 +156,28 @@ class MessageDelegate extends StatelessWidget {
       borderColor = const Color(0xFF00B000);
     }
 
-    if (isLobby) {
-      // As the desktop's chat rooms: no frame around the messages, the
-      // author's name in a colour of their own and the time beside it, the
-      // message below.
-      final theme = Theme.of(context);
-      final dimmed = theme.colorScheme.onSurface.withOpacity(0.6);
-      final nameColor = isSystem
-          ? dimmed
-          : nicknameColor(bubbleTitle, theme.scaffoldBackgroundColor);
-      const avatarSide = 32.0;
-      final author = isSystem ? null : this.author;
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(top: 2, right: 8),
-              child: author == null
-                  ? const SizedBox(width: avatarSide)
-                  : IdentityAvatar(identity: author, size: avatarSide),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          bubbleTitle,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: nameColor,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        formattedTime,
-                        style: TextStyle(color: dimmed, fontSize: 11),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  _buildHtmlContent(
-                    context,
-                    messageContent,
-                    isIncoming,
-                    textColor: isSystem ? dimmed : theme.colorScheme.onSurface,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    // As in every messenger: my messages on the right, the others' and the
+    // system's on the left.
+    final mine = !isIncoming && !isSystem;
 
     // Custom RetroShare Bubble Look
     if (style == BubbleStyle.bubble) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
         child: Row(
-          mainAxisAlignment: (isIncoming || isSystem)
-              ? MainAxisAlignment.end
-              : MainAxisAlignment.start,
+          mainAxisAlignment:
+              mine ? MainAxisAlignment.end : MainAxisAlignment.start,
           children: [
-            if (!isIncoming && !isSystem) ...[
-              _buildLabel(
-                context,
-                bubbleTitle,
-                formattedTime,
-                isIncoming,
-              ),
+            if (!mine) ...[
+              if (isSystem)
+                _buildSystemLabel(context, bubbleTitle, formattedTime)
+              else
+                _buildLabel(
+                  context,
+                  bubbleTitle,
+                  formattedTime,
+                  rightOfBubble: false,
+                ),
               const SizedBox(width: 4),
             ],
             Flexible(
@@ -235,7 +185,7 @@ class MessageDelegate extends StatelessWidget {
                 painter: BubblePainter(
                   color: bubbleColor,
                   borderColor: borderColor,
-                  isIncoming: isIncoming,
+                  beakOnRight: mine,
                   isSystem: isSystem,
                 ),
                 child: Container(
@@ -249,17 +199,14 @@ class MessageDelegate extends StatelessWidget {
                 ),
               ),
             ),
-            if ((isIncoming || isSystem) && !(!isIncoming && !isSystem)) ...[
+            if (mine) ...[
               const SizedBox(width: 4),
-              if (isSystem)
-                _buildSystemLabel(context, bubbleTitle, formattedTime)
-              else
-                _buildLabel(
-                  context,
-                  bubbleTitle,
-                  formattedTime,
-                  isIncoming,
-                ),
+              _buildLabel(
+                context,
+                bubbleTitle,
+                formattedTime,
+                rightOfBubble: true,
+              ),
             ],
           ],
         ),
@@ -269,13 +216,12 @@ class MessageDelegate extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
         child: Column(
-          crossAxisAlignment: (isIncoming || isSystem)
-              ? CrossAxisAlignment.end
-              : CrossAxisAlignment.start,
+          crossAxisAlignment:
+              mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            if (isIncoming || isSystem)
+            if (!mine)
               Padding(
-                padding: const EdgeInsets.only(bottom: 4, right: 8),
+                padding: const EdgeInsets.only(bottom: 4, left: 8),
                 child: Text(
                   isSystem
                       ? '$bubbleTitle - $formattedTime'
@@ -292,16 +238,14 @@ class MessageDelegate extends StatelessWidget {
             Row(
               mainAxisAlignment: isSystem
                   ? MainAxisAlignment.center
-                  : (isIncoming
-                      ? MainAxisAlignment.end
-                      : MainAxisAlignment.start),
+                  : (mine ? MainAxisAlignment.end : MainAxisAlignment.start),
               children: [
                 Flexible(
                   child: CustomPaint(
                     painter: BubblePainter(
                       color: bubbleColor,
                       borderColor: borderColor,
-                      isIncoming: isIncoming,
+                      beakOnRight: mine,
                       isSystem: isSystem,
                     ),
                     child: Container(
@@ -317,9 +261,9 @@ class MessageDelegate extends StatelessWidget {
                 ),
               ],
             ),
-            if (!isIncoming && !isSystem)
+            if (mine)
               Padding(
-                padding: const EdgeInsets.only(top: 4, left: 8),
+                padding: const EdgeInsets.only(top: 4, right: 8),
                 child: Text(
                   '$bubbleTitle - $formattedTime',
                   style: TextStyle(
@@ -361,15 +305,17 @@ class MessageDelegate extends StatelessWidget {
     );
   }
 
+  /// The author and time beside a bubble, aligned on the bubble's side. A
+  /// long name, frequent in the rooms, wraps instead of narrowing the bubble.
   Widget _buildLabel(
     BuildContext context,
     String title,
-    String time,
-    bool isIncoming,
-  ) {
-    return Column(
+    String time, {
+    required bool rightOfBubble,
+  }) {
+    final column = Column(
       crossAxisAlignment:
-          isIncoming ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+          rightOfBubble ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
@@ -381,13 +327,23 @@ class MessageDelegate extends StatelessWidget {
         ),
         Text(
           title,
+          textAlign: rightOfBubble ? TextAlign.start : TextAlign.end,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.onSurface,
+            color: colourByAuthor && !rightOfBubble
+                ? nicknameColor(
+                    title, Theme.of(context).scaffoldBackgroundColor)
+                : Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ],
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.3,
+      ),
+      child: column,
     );
   }
 
@@ -419,16 +375,38 @@ class MessageDelegate extends StatelessWidget {
       return match.group(0) ?? '';
     });
 
-    // A long press selects text, with Android's own Copy / Select all / Share
-    // menu, as in any messenger.
+    // A web address written as plain text is a link too, as on the desktop.
+    processedContent = linkifyHtml(processedContent);
+
+    // A long press selects text, with Quote first in the menu, then Android's
+    // own Copy / Share / Select all, as in any messenger: the toolbar shows
+    // its first entries only, the others go behind its three dots.
+    var selected = '';
     return SelectionArea(
+      onSelectionChanged: (content) => selected = content?.plainText ?? '',
+      contextMenuBuilder: (context, selection) {
+        final quote = onQuote;
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: selection.contextMenuAnchors,
+          buttonItems: [
+            if (quote != null)
+              ContextMenuButtonItem(
+                label: 'Quote',
+                onPressed: () {
+                  final text = selected;
+                  selection.clearSelection();
+                  quote(text);
+                },
+              ),
+            ...selection.contextMenuButtonItems,
+          ],
+        );
+      },
       child: Html(
         data: processedContent,
         shrinkWrap: true,
         onLinkTap: (url, attributes, element) {
-          if (url != null && isFriendLink(url)) {
-            addFriendFromLink(context, url);
-          }
+          if (url != null) openMessageLink(context, url);
         },
         extensions: [
         TagExtension(
@@ -479,13 +457,16 @@ class MessageDelegate extends StatelessWidget {
           tagsToExtend: {'a'},
           builder: (extensionContext) {
             final href = extensionContext.attributes['href'];
-            if (href != null && href.contains('retroshare://file')) {
+            if (href != null &&
+                (href.contains('retroshare://file') ||
+                    href.contains('retroshare://extra'))) {
               var name = 'Unknown file';
               var size = 0;
               var hash = '';
               List<int>? waveform;
 
-              if (href.startsWith('retroshare://file?')) {
+              if (href.startsWith('retroshare://file?') ||
+                  href.startsWith('retroshare://extra?')) {
                 try {
                   final uri = Uri.parse(href);
                   name = Uri.decodeComponent(
@@ -532,7 +513,7 @@ class MessageDelegate extends StatelessWidget {
               }
             }
             final text = extensionContext.element?.text ?? href ?? '';
-            return Text(
+            final link = Text(
               text,
               style: TextStyle(
                 color: textColor ??
@@ -541,6 +522,13 @@ class MessageDelegate extends StatelessWidget {
                         : Theme.of(context).colorScheme.onSecondaryContainer),
                 decoration: TextDecoration.underline,
               ),
+            );
+            // This builder draws every link that is not a file, so the tap
+            // is handled here: onLinkTap never sees these links.
+            if (href == null) return link;
+            return GestureDetector(
+              onTap: () => openMessageLink(context, href),
+              child: link,
             );
           },
         ),
@@ -584,12 +572,14 @@ class BubblePainter extends CustomPainter {
   BubblePainter({
     required this.color,
     required this.borderColor,
-    required this.isIncoming,
+    required this.beakOnRight,
     this.isSystem = false,
   });
   final Color color;
   final Color borderColor;
-  final bool isIncoming;
+
+  /// The beak points right, for a bubble on the right (my messages).
+  final bool beakOnRight;
   final bool isSystem;
 
   @override
@@ -615,7 +605,7 @@ class BubblePainter extends CustomPainter {
           const Radius.circular(radius),
         ),
       );
-    } else if (isIncoming) {
+    } else if (beakOnRight) {
       // Beak on the right
       path.moveTo(radius, 0);
       path.lineTo(size.width - radius - beakWidth, 0);
