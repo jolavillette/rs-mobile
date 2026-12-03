@@ -72,14 +72,17 @@ String linkifyHtml(String html) {
 /// What a tap on a link of a message does: a RetroShare ID adds a friend, a
 /// web address opens in the browser, a RetroShare link opens its page in the
 /// app. A kind of RetroShare link the app has no page for says so.
-void openMessageLink(BuildContext context, String url) {
-  final lower = url.trim().toLowerCase();
+void openMessageLink(BuildContext context, String link) {
+  // A link copied from a text that was escaped twice keeps "&amp;" between
+  // its parameters, which then go unread.
+  final url = link.trim().replaceAll('&amp;', '&');
+  final lower = url.toLowerCase();
   if (isFriendLink(url)) {
     unawaited(addFriendFromLink(context, url));
   } else if (lower.startsWith('http://') || lower.startsWith('https://')) {
     unawaited(openWebLink(context, url));
   } else if (lower.startsWith('retroshare://')) {
-    unawaited(_openRetroShareLink(context, url.trim()));
+    unawaited(_openRetroShareLink(context, url));
   }
 }
 
@@ -120,7 +123,11 @@ Future<void> _openGxsGroup(
   String? groupId,
 ) async {
   final token = _token(context);
-  if (token == null || groupId == null || groupId.isEmpty) return;
+  if (token == null) return;
+  if (groupId == null || groupId.isEmpty) {
+    _say('This link is incomplete: it names no ${kind.noun}.');
+    return;
+  }
   final content = GxsContent(kind, token);
   try {
     final info = await content.groupInfo(groupId);
@@ -148,7 +155,11 @@ Future<void> _openGxsGroup(
 
 Future<void> _openIdentity(BuildContext context, String? gxsId) async {
   final token = _token(context);
-  if (token == null || gxsId == null || gxsId.isEmpty) return;
+  if (token == null) return;
+  if (gxsId == null || gxsId.isEmpty) {
+    _say('This link is incomplete: it names no identity.');
+    return;
+  }
   try {
     final details = await getIdDetails(gxsId, token);
     if (!context.mounted) return;
@@ -184,7 +195,11 @@ Future<void> _openRoom(
       Provider.of<Identities>(context, listen: false).currentIdentity;
   final chatLobby = Provider.of<ChatLobby>(context, listen: false);
   final roomChat = Provider.of<RoomChatLobby>(context, listen: false);
-  if (lobbyId == null || current == null) return;
+  if (current == null) return;
+  if (lobbyId == null) {
+    _say('This link is incomplete: it names no room.');
+    return;
+  }
 
   Object? room =
       chatLobby.subscribedlist.firstWhereOrNull((c) => c.chatId == lobbyId);
@@ -215,7 +230,10 @@ Future<void> _openRoom(
 }
 
 void _openPerson(BuildContext context, String? pgpId, String? name) {
-  if (pgpId == null || pgpId.isEmpty) return;
+  if (pgpId == null || pgpId.isEmpty) {
+    _say('This link is incomplete: it names no person.');
+    return;
+  }
   final friend = Provider.of<FriendLocations>(context, listen: false)
       .friendlist
       .firstWhereOrNull((l) => l.rsGpgId.toLowerCase() == pgpId.toLowerCase());
