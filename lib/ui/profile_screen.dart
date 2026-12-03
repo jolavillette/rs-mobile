@@ -134,6 +134,15 @@ class ProfileScreenState extends State<ProfileScreen> {
                       widget.curr.name ?? '',
                     ),
                   ),
+                  TextButton(
+                    onPressed: () => copyIdentityLink(
+                      context,
+                      widget.curr.mId,
+                      widget.curr.name ?? '',
+                      asText: true,
+                    ),
+                    child: const Text('Copy link as text'),
+                  ),
                 ],
               ),
             ),

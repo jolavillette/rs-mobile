@@ -12,6 +12,8 @@ import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
 import 'package:retroshare/provider/subscribed.dart';
+import 'package:retroshare/ui/gxs/channel_post_screen.dart';
+import 'package:retroshare/ui/gxs/forum_view.dart';
 import 'package:retroshare/ui/home/add_friend_dialog.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -97,9 +99,19 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
   final query = uri?.queryParameters ?? const <String, String>{};
   switch (kind) {
     case 'forum':
-      return _openGxsGroup(context, GxsContentKind.forums, query['id']);
+      return _openGxsGroup(
+        context,
+        GxsContentKind.forums,
+        query['id'],
+        query['msgid'],
+      );
     case 'channel':
-      return _openGxsGroup(context, GxsContentKind.channels, query['id']);
+      return _openGxsGroup(
+        context,
+        GxsContentKind.channels,
+        query['id'],
+        query['msgid'],
+      );
     case 'identity':
       return _openIdentity(context, query['gxsid']);
     case 'chat_room':
@@ -117,10 +129,13 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
 AuthToken? _token(BuildContext context) =>
     Provider.of<AccountCredentials>(context, listen: false).authtoken;
 
+/// Opens a forum or a channel, or the post [postId] names: a forum post over
+/// its forum page, a channel post on its own page.
 Future<void> _openGxsGroup(
   BuildContext context,
   GxsContentKind kind,
   String? groupId,
+  String? postId,
 ) async {
   final token = _token(context);
   if (token == null) return;
@@ -141,6 +156,33 @@ Future<void> _openGxsGroup(
                 'Permissions to open this link.',
       );
       return;
+    }
+    if (postId != null && postId.isNotEmpty) {
+      if (kind == GxsContentKind.forums) {
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  ForumViewScreen(group: info.group, openPostId: postId),
+            ),
+          ),
+        );
+        return;
+      }
+      final posts = await content.posts(groupId, [postId]);
+      if (!context.mounted) return;
+      if (posts.isNotEmpty) {
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  ChannelPostScreen(groupId: groupId, post: posts.first),
+            ),
+          ),
+        );
+        return;
+      }
+      _say('This post is not on this phone yet: the channel opens.');
     }
     unawaited(
       Navigator.of(context).pushNamed(
@@ -348,34 +390,77 @@ Future<String?> identityLink(
       '&groupdata=${_encode(radix)}';
 }
 
+/// The titles of the links the app copied with one, by link.
+final Map<String, String> _copiedTitles = {};
+
 /// Puts [link] in the clipboard, to paste it in a chat, a room or a post.
-Future<void> copyRetroShareLink(String link) async {
+/// With a [title], the link pasted in a message of this app goes as the
+/// desktop sends links, its title linked; without, as plain text.
+Future<void> copyRetroShareLink(String link, {String? title}) async {
+  final name = title?.trim() ?? '';
+  if (name.isEmpty) {
+    _copiedTitles.remove(link);
+  } else {
+    _copiedTitles[link] = name;
+  }
   await Clipboard.setData(ClipboardData(text: link));
-  _say('Link copied');
+  _say(name.isEmpty ? 'Link copied as text' : 'Link copied');
 }
 
-/// Copies the link of a forum or a channel, or of one of its posts.
+/// [html], the escaped text of a message, with each link the app copied
+/// with a title written as the desktop writes links: the title, linked.
+String titleCopiedLinks(String html) {
+  if (_copiedTitles.isEmpty) return html;
+  const element = HtmlEscape(HtmlEscapeMode.element);
+  final byEscaped = {
+    for (final link in _copiedTitles.keys) element.convert(link): link,
+  };
+  final keys = byEscaped.keys.toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  // A whole link only: followed by the end, a space, a tag or the
+  // punctuation that ends a sentence.
+  final pattern = RegExp(
+    '(${keys.map(RegExp.escape).join('|')})'
+    r'(?=$|[\s<>"]|[.,;:!?)](?:\s|$))',
+  );
+  return html.replaceAllMapped(pattern, (match) {
+    final link = byEscaped[match.group(1)]!;
+    final href = const HtmlEscape(HtmlEscapeMode.attribute).convert(link);
+    return '<a href="$href">${element.convert(_copiedTitles[link]!)}</a>';
+  });
+}
+
+/// Copies the link of a forum or a channel, or of one of its posts, with the
+/// name of the group or the title of the post, or [asText].
 Future<void> copyGxsLink(
   GxsContent content,
-  String groupId, [
+  String groupId, {
   String? postId,
-]) async {
+  String? postTitle,
+  bool asText = false,
+}) async {
   try {
     final info = await content.groupInfo(groupId);
+    final groupName = info?.group.name ?? '';
+    final title = postId == null || postId.isEmpty
+        ? groupName
+        : (postTitle == null || postTitle.isEmpty ? groupName : postTitle);
     await copyRetroShareLink(
-      gxsLink(content.kind, info?.group.name ?? '', groupId, postId),
+      gxsLink(content.kind, groupName, groupId, postId),
+      title: asText ? null : title,
     );
   } catch (e) {
     _say('Cannot make the link: $e');
   }
 }
 
-/// Copies the link of an identity.
+/// Copies the link of an identity, with its name, or [asText].
 Future<void> copyIdentityLink(
   BuildContext context,
   String gxsId,
-  String name,
-) async {
+  String name, {
+  bool asText = false,
+}) async {
   final token = _token(context);
   if (token == null) return;
   try {
@@ -384,7 +469,7 @@ Future<void> copyIdentityLink(
       _say('This identity cannot be shared yet.');
       return;
     }
-    await copyRetroShareLink(link);
+    await copyRetroShareLink(link, title: asText ? null : name);
   } catch (e) {
     _say('Cannot make the link: $e');
   }

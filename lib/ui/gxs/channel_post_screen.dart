@@ -42,14 +42,16 @@ class _ChannelPostScreenState extends State<ChannelPostScreen> {
     }
   }
 
-  void _copyLink() {
+  void _copyLink(bool asText) {
     final token =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
     if (token == null) return;
     copyGxsLink(
       GxsContent(GxsContentKind.channels, token),
       widget.groupId,
-      widget.post.meta.id,
+      postId: widget.post.meta.id,
+      postTitle: widget.post.meta.title,
+      asText: asText,
     );
   }
 
@@ -63,10 +65,14 @@ class _ChannelPostScreenState extends State<ChannelPostScreen> {
         appBar: AppBar(
           title: Text(title),
           actions: [
-            IconButton(
+            PopupMenuButton<bool>(
               tooltip: 'Copy link',
               icon: const Icon(Icons.link),
-              onPressed: _copyLink,
+              onSelected: _copyLink,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: false, child: Text('Copy link')),
+                PopupMenuItem(value: true, child: Text('Copy link as text')),
+              ],
             ),
           ],
           bottom: TabBar(

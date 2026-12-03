@@ -30,6 +30,7 @@ enum _ChatMenuAction {
   notifications,
   invite,
   copyLink,
+  copyLinkAsText,
   leave,
   close,
 }
@@ -497,10 +498,13 @@ class RoomScreenState extends State<RoomScreen>
         await _inviteFriends();
         return;
       case _ChatMenuAction.copyLink:
+      case _ChatMenuAction.copyLinkAsText:
         final lobbyId = widget.chat.chatId;
         if (lobbyId != null) {
+          final name = widget.chat.chatName ?? '';
           await copyRetroShareLink(
-            chatRoomLink(widget.chat.chatName ?? '', lobbyId),
+            chatRoomLink(name, lobbyId),
+            title: action == _ChatMenuAction.copyLink ? name : null,
           );
         }
         return;
@@ -762,6 +766,14 @@ class RoomScreenState extends State<RoomScreen>
                           child: ListTile(
                             leading: Icon(Icons.link),
                             title: Text('Copy link'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        const PopupMenuItem<_ChatMenuAction>(
+                          value: _ChatMenuAction.copyLinkAsText,
+                          child: ListTile(
+                            leading: Icon(Icons.text_fields),
+                            title: Text('Copy link as text'),
                             contentPadding: EdgeInsets.zero,
                           ),
                         ),

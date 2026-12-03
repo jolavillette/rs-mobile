@@ -36,9 +36,12 @@ class _Row {
 /// threaded with the threads of the latest answers first. The view chosen is
 /// kept. A tap opens the post.
 class ForumViewScreen extends StatefulWidget {
-  const ForumViewScreen({required this.group, super.key});
+  const ForumViewScreen({required this.group, this.openPostId, super.key});
 
   final GxsGroup group;
+
+  /// A post to open once the forum is read: the one a RetroShare link names.
+  final String? openPostId;
 
   @override
   State<ForumViewScreen> createState() => _ForumViewScreenState();
@@ -72,6 +75,7 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
 
   final Set<String> _namesWanted = {};
   bool _namesPlanned = false;
+  bool _linkedPostOpened = false;
 
   @override
   void initState() {
@@ -123,6 +127,12 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
         _error = null;
         _loading = false;
       });
+      final linked = widget.openPostId;
+      if (linked != null && !_linkedPostOpened) {
+        _linkedPostOpened = true;
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => _openLinkedPost(linked));
+      }
     } catch (error) {
       debugPrint('Forum ${widget.group.id}: $error');
       if (!mounted) return;
@@ -251,6 +261,35 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
     }
     if (mounted) setState(() => _busy = false);
     await _load();
+  }
+
+  /// Opens the post a RetroShare link named, over the forum page.
+  Future<void> _openLinkedPost(String postId) async {
+    final content = _content;
+    final names = _names;
+    if (content == null || names == null || !mounted) return;
+    final index = _posts.indexWhere(
+      (post) => post.id == postId || post.origId == postId,
+    );
+    if (index < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This post is not on this phone yet.')),
+      );
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ForumPostScreen(
+          groupId: widget.group.id,
+          posts: _posts,
+          index: index,
+          content: content,
+          names: names,
+        ),
+      ),
+    );
+    if (mounted) setState(_count);
   }
 
   /// Opens a post; the page can go on to the rows before and after it.
@@ -581,11 +620,20 @@ class _ForumPostScreenState extends State<ForumPostScreen> {
       appBar: AppBar(
         title: Text(post.title.isEmpty ? '(no title)' : post.title),
         actions: [
-          IconButton(
+          PopupMenuButton<bool>(
             tooltip: 'Copy link',
             icon: const Icon(Icons.link),
-            onPressed: () =>
-                copyGxsLink(widget.content, widget.groupId, post.id),
+            onSelected: (asText) => copyGxsLink(
+              widget.content,
+              widget.groupId,
+              postId: post.id,
+              postTitle: post.title,
+              asText: asText,
+            ),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: false, child: Text('Copy link')),
+              PopupMenuItem(value: true, child: Text('Copy link as text')),
+            ],
           ),
         ],
       ),

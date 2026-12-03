@@ -3,7 +3,14 @@ import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 
-enum _GroupAction { copyLink, allRead, allUnread, syncPeriod, storagePeriod }
+enum _GroupAction {
+  copyLink,
+  copyLinkAsText,
+  allRead,
+  allUnread,
+  syncPeriod,
+  storagePeriod,
+}
 
 /// The menu of an open forum or channel: mark every post read or unread,
 /// and, for a subscribed group, how far back posts are asked for and how
@@ -49,7 +56,12 @@ class GxsGroupMenu extends StatelessWidget {
     try {
       switch (action) {
         case _GroupAction.copyLink:
-          await copyGxsLink(content, groupId);
+        case _GroupAction.copyLinkAsText:
+          await copyGxsLink(
+            content,
+            groupId,
+            asText: action == _GroupAction.copyLinkAsText,
+          );
         case _GroupAction.allRead:
         case _GroupAction.allUnread:
           await content.setAllRead(
@@ -120,6 +132,10 @@ class GxsGroupMenu extends StatelessWidget {
         const PopupMenuItem(
           value: _GroupAction.copyLink,
           child: Text('Copy link'),
+        ),
+        const PopupMenuItem(
+          value: _GroupAction.copyLinkAsText,
+          child: Text('Copy link as text'),
         ),
         const PopupMenuDivider(),
         const PopupMenuItem(
