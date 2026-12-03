@@ -6,6 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -27,6 +30,10 @@ class RetroShareServiceAndroid : RsService() {
         // MobileLink keep-alive while the phone sleeps.
         private const val ACTION_KEEP_ALIVE = "cc.retroshare.retroshare.MOBILE_LINK_KEEP_ALIVE"
         private const val DEFAULT_KEEP_ALIVE_SECONDS = 240
+        // The keep-alive interval on each kind of network: a home router
+        // keeps an idle connection open longer than a mobile network does.
+        private const val WIFI_KEEP_ALIVE_SECONDS = 900
+        private const val MOBILE_KEEP_ALIVE_SECONDS = 540
         private const val KEEP_ALIVE_TIMEOUT_SECONDS = 10
         private const val KEEP_ALIVE_WAKE_MS = 15_000L
         private const val AFTER_KEEP_ALIVE_WAKE_MS = 1_000L
@@ -105,6 +112,12 @@ class RetroShareServiceAndroid : RsService() {
         }
 
         super.onCreate()
+
+        // The keep-alive interval follows the network: the callback gives
+        // the current one at once, then each change.
+        (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
+            .registerDefaultNetworkCallback(networkCallback)
+        networkCallbackRegistered = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -132,6 +145,11 @@ class RetroShareServiceAndroid : RsService() {
     override fun onDestroy() {
         rsInitialized = false
         cancelKeepAlive()
+        if (networkCallbackRegistered) {
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
+                .unregisterNetworkCallback(networkCallback)
+            networkCallbackRegistered = false
+        }
         if (keepAliveReceiverRegistered) {
             unregisterReceiver(keepAliveReceiver)
             keepAliveReceiverRegistered = false
@@ -155,7 +173,9 @@ class RetroShareServiceAndroid : RsService() {
     // it, libretroshare allows it to sleep. The service then drops its wake
     // lock, and an alarm wakes the phone every keep-alive interval to tell
     // the home it is still there. An item that arrives wakes the phone by
-    // itself; the service keeps it awake a few seconds to handle it.
+    // itself; the service keeps it awake a few seconds to handle it. The
+    // interval follows the network the phone is on: longer on Wi-Fi or
+    // Ethernet than on a mobile network.
 
     @Volatile
     private var sleepAllowed = false
@@ -200,6 +220,7 @@ class RetroShareServiceAndroid : RsService() {
                 )
                 keepAliveReceiverRegistered = true
             }
+            updateKeepAliveInterval()
             scheduleKeepAlive()
             wakeLock?.let { if (it.isHeld) it.release() }
         } else {
@@ -254,6 +275,34 @@ class RetroShareServiceAndroid : RsService() {
 
     private fun cancelKeepAlive() {
         (getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(keepAliveIntent())
+    }
+
+    // The keep-alive interval of the current network, 0 until the callback
+    // gave it.
+    @Volatile
+    private var networkKeepAliveSeconds = 0
+    private var networkCallbackRegistered = false
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            networkKeepAliveSeconds =
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                ) WIFI_KEEP_ALIVE_SECONDS else MOBILE_KEEP_ALIVE_SECONDS
+            // The next alarm comes after the new interval.
+            if (updateKeepAliveInterval() && sleepAllowed) scheduleKeepAlive()
+        }
+    }
+
+    // Gives the core the interval of the current network, which tells the
+    // homes. Returns true when the interval changed. Before login the core
+    // has none to change: the next call after it does.
+    private fun updateKeepAliveInterval(): Boolean {
+        val seconds = networkKeepAliveSeconds
+        val current = RsService.nativeMobileLinkKeepAliveInterval()
+        if (seconds <= 0 || current <= 0 || current == seconds) return false
+        RsService.nativeMobileLinkSetKeepAliveInterval(seconds)
+        return true
     }
 
 }
