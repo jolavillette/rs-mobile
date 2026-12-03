@@ -29,7 +29,7 @@ class RetroShareServiceAndroid : RsService() {
         private const val DEFAULT_KEEP_ALIVE_SECONDS = 240
         private const val KEEP_ALIVE_TIMEOUT_SECONDS = 10
         private const val KEEP_ALIVE_WAKE_MS = 15_000L
-        private const val AFTER_KEEP_ALIVE_WAKE_MS = 3_000L
+        private const val AFTER_KEEP_ALIVE_WAKE_MS = 1_000L
         private const val INCOMING_WAKE_MS = 5_000L
 
         private val JSON_API_PORT_KEY = RsService::class.java.canonicalName + "/JSON_API_PORT_KEY"
