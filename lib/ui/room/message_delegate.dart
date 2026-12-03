@@ -15,6 +15,7 @@ import 'package:retroshare/provider/room.dart';
 import 'package:retroshare/ui/home/add_friend_dialog.dart';
 import 'package:retroshare/ui/room/voice_message_widget.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 
@@ -375,6 +376,9 @@ class MessageDelegate extends StatelessWidget {
       return match.group(0) ?? '';
     });
 
+    // A web address written as plain text is a link too, as on the desktop.
+    processedContent = linkifyHtml(processedContent);
+
     // A long press selects text, with Quote first in the menu, then Android's
     // own Copy / Share / Select all, as in any messenger: the toolbar shows
     // its first entries only, the others go behind its three dots.
@@ -403,9 +407,7 @@ class MessageDelegate extends StatelessWidget {
         data: processedContent,
         shrinkWrap: true,
         onLinkTap: (url, attributes, element) {
-          if (url != null && isFriendLink(url)) {
-            addFriendFromLink(context, url);
-          }
+          if (url != null) openMessageLink(context, url);
         },
         extensions: [
         TagExtension(
@@ -509,7 +511,7 @@ class MessageDelegate extends StatelessWidget {
               }
             }
             final text = extensionContext.element?.text ?? href ?? '';
-            return Text(
+            final link = Text(
               text,
               style: TextStyle(
                 color: textColor ??
@@ -518,6 +520,13 @@ class MessageDelegate extends StatelessWidget {
                         : Theme.of(context).colorScheme.onSecondaryContainer),
                 decoration: TextDecoration.underline,
               ),
+            );
+            // This builder draws every link that is not a file, so the tap
+            // is handled here: onLinkTap never sees these links.
+            if (href == null) return link;
+            return GestureDetector(
+              onTap: () => openMessageLink(context, href),
+              child: link,
             );
           },
         ),
@@ -555,6 +564,112 @@ class MessageDelegate extends StatelessWidget {
     );
   }
 
+}
+
+/// A web address or a RetroShare link written as plain text in a message:
+/// from http://, https://, www. or retroshare:// to the next space or tag.
+final _webAddress =
+    RegExp(r'(https?://|www\.|retroshare://)[^\s<>"]+', caseSensitive: false);
+
+/// Makes links of the web addresses and RetroShare links written as plain
+/// text in the HTML of a message, outside the links it already has.
+String linkifyHtml(String html) {
+  final out = StringBuffer();
+  var inLink = 0;
+  for (final part in RegExp('(<[^>]*>)|([^<]+)').allMatches(html)) {
+    final tag = part.group(1);
+    if (tag != null) {
+      final lower = tag.toLowerCase();
+      if (RegExp(r'^<a[\s>]').hasMatch(lower)) inLink++;
+      if (lower.startsWith('</a') && inLink > 0) inLink--;
+      out.write(tag);
+      continue;
+    }
+    final text = part.group(2)!;
+    if (inLink > 0) {
+      out.write(text);
+      continue;
+    }
+    out.write(text.replaceAllMapped(_webAddress, (match) {
+      var address = match.group(0)!;
+      var after = '';
+      // A space written as an entity, or the punctuation that ends a
+      // sentence, is not part of the address.
+      final space = address.indexOf('&nbsp;');
+      if (space >= 0) {
+        after = address.substring(space);
+        address = address.substring(0, space);
+      }
+      while (address.isNotEmpty &&
+          '.,;:!?)'.contains(address[address.length - 1])) {
+        after = address[address.length - 1] + after;
+        address = address.substring(0, address.length - 1);
+      }
+      if (address.isEmpty) return match.group(0)!;
+      final href =
+          address.toLowerCase().startsWith('www.') ? 'https://$address' : address;
+      return '<a href="$href">$address</a>$after';
+    }),);
+  }
+  return out.toString();
+}
+
+/// What a tap on a link of a message does: a RetroShare ID adds a friend, a
+/// web address opens in the browser. The other RetroShare links (search,
+/// channel, forum...) are not handled by the app yet: it says so instead of
+/// doing nothing.
+void openMessageLink(BuildContext context, String url) {
+  final lower = url.trim().toLowerCase();
+  if (isFriendLink(url)) {
+    addFriendFromLink(context, url);
+  } else if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    openWebLink(context, url);
+  } else if (lower.startsWith('retroshare://')) {
+    final kind = Uri.tryParse(url.trim())?.host ?? '';
+    unawaited(
+      Fluttertoast.showToast(
+        msg: kind.isEmpty
+            ? 'The app cannot open this RetroShare link yet.'
+            : 'The app cannot open "$kind" links yet.',
+      ),
+    );
+  }
+}
+
+/// Opens [url] in the phone's browser once the user agreed, as the desktop
+/// asks: the text of a link can hide where it leads, and the site sees the
+/// phone's address.
+Future<void> openWebLink(BuildContext context, String url) async {
+  final open = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Open this link?'),
+      content: Text(url),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Open'),
+        ),
+      ],
+    ),
+  );
+  if (open != true) return;
+  final uri = Uri.tryParse(url);
+  var opened = false;
+  if (uri != null) {
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Cannot open $url: $e');
+    }
+  }
+  if (!opened) {
+    unawaited(Fluttertoast.showToast(msg: 'No app can open this link'));
+  }
 }
 
 class BubblePainter extends CustomPainter {
