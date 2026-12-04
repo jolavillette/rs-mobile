@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:retroshare/common/show_dialog.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/provider/identity.dart';
+import 'package:retroshare/common/login_timing.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -46,6 +47,7 @@ class SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> attemptLogIn(Account currentAccount, String password) async {
+    LoginTiming.start();
     if (!mounted) return;
     unawaited(Navigator.pushNamed(
       context,
@@ -64,12 +66,14 @@ class SignInScreenState extends State<SignInScreen> {
       await authProvider.login(currentAccount, password);
 
       if (!mounted) return;
+      LoginTiming.step('core login');
       final idsProvider = Provider.of<Identities>(context, listen: false)
 
       // updating the authToken here of the idsProvider with that of the authProvider
       ..authToken = authProvider.authtoken;
 
       await idsProvider.fetchOwnidenities();
+      LoginTiming.step('own identities');
 
       if (!mounted) return;
       if (idsProvider.ownIdentity.isEmpty) {

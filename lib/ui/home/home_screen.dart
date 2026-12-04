@@ -8,6 +8,7 @@ import 'package:retroshare/common/styles.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/room.dart';
+import 'package:retroshare/common/login_timing.dart';
 import 'package:retroshare/provider/subscribed.dart';
 import 'package:retroshare/routes.dart';
 import 'package:retroshare/ui/home/chats_tab.dart';
@@ -104,6 +105,7 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   ) async {
     try {
       await step();
+      LoginTiming.step(name);
       return true;
     } catch (e) {
       debugPrint('Data loading: $name failed: $e');
@@ -136,6 +138,7 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _isLoading = true;
     });
 
+    LoginTiming.step('home screen');
     final authToken =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
     final failed = await _loadData(context);
@@ -155,6 +158,7 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       }
     }
 
+    LoginTiming.end('home loaded');
     if (!mounted) return;
     setState(() {
       _isLoading = false;
