@@ -62,6 +62,12 @@ class MainActivity : FlutterActivity() {
                 "isRunning" -> {
                     result.success(RetroShareServiceAndroid.isRunning(applicationContext))
                 }
+                "removeTask" -> {
+                    // Quit, once the service has stopped: the app leaves the
+                    // recent apps list.
+                    result.success(true)
+                    finishAndRemoveTask()
+                }
                 else -> result.notImplemented()
             }
         }
