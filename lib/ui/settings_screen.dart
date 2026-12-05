@@ -30,6 +30,8 @@ class SettingsScreenState extends State<SettingsScreen> {
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
+        // Down to above the system navigation bar.
+        padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
         child: Column(
           children: [
             const SizedBox(height: 20),
