@@ -31,6 +31,11 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
   String _retroshareId = '';
   bool _connecting = false;
 
+  /// When the core last said it was calling the node (connectState Trying
+  /// TCP or UDP). It goes from one address to the next between two reads,
+  /// so the button stays on "trying" a little after.
+  DateTime? _tryingSeen;
+
   /// Short: small and easy to scan. Long: the whole certificate, with the
   /// friend's PGP key.
   bool _longFormat = false;
@@ -91,6 +96,7 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
       if (!mounted) return;
       setState(() {
         _det = det;
+        if (_isTrying(det)) _tryingSeen = DateTime.now();
         _isLoading = false;
       });
       try {
@@ -228,6 +234,63 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
   bool get _connected {
     final state = _int('connectState');
     return state >= 4 || (_det.isEmpty && widget.location.isOnline);
+  }
+
+  static bool _isTrying(Map<String, dynamic> det) {
+    final state = det['connectState'];
+    return state == 2 || state == 3;
+  }
+
+  /// The core is calling the node: an attempt runs, or ran less than 8 s
+  /// ago (a read every 5 s may fall between two addresses).
+  bool get _trying {
+    if (_isTrying(_det)) return true;
+    final seen = _tryingSeen;
+    return seen != null &&
+        DateTime.now().difference(seen) < const Duration(seconds: 8);
+  }
+
+  /// Attempt to connect, coloured by the state of the link and usable only
+  /// when it can do something: green and inactive once connected, amber
+  /// and inactive while the core calls the node (a press would only queue
+  /// the same addresses again), the usual colour when the node is not
+  /// connected and nothing calls it. Filled, as Send message: an outlined
+  /// button that is active looked greyed, and whiter once disabled.
+  Widget _connectButton() {
+    if (_connected) {
+      return FilledButton.icon(
+        onPressed: null,
+        style: FilledButton.styleFrom(
+          disabledBackgroundColor: Colors.green.shade700,
+          disabledForegroundColor: Colors.white,
+        ),
+        icon: const Icon(Icons.link),
+        label: const Text('Connected'),
+      );
+    }
+    if (_connecting || _trying) {
+      return FilledButton.icon(
+        onPressed: null,
+        style: FilledButton.styleFrom(
+          disabledBackgroundColor: Colors.amber.shade700,
+          disabledForegroundColor: Colors.black,
+        ),
+        icon: const SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Colors.black,
+          ),
+        ),
+        label: const Text('Trying to connect...'),
+      );
+    }
+    return FilledButton.icon(
+      onPressed: _attemptToConnect,
+      icon: const Icon(Icons.link_off),
+      label: const Text('Attempt to connect'),
+    );
   }
 
   void _setFormat(bool long) {
@@ -429,15 +492,19 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
     final theme = Theme.of(context);
     final isValidationPending =
         widget.location.statusMessage == 'Validation pending';
+    // The link as the core tells it, once read: the location given to the
+    // page is the one of the moment it opened.
+    final online = _det.isEmpty ? widget.location.isOnline : _connected;
+    final status = online ? widget.location.status : 0;
     final statusStr = isValidationPending
         ? 'Validation pending'
-        : _statusText(widget.location.status, widget.location.isOnline);
+        : _statusText(status, online);
     final statusClr = isValidationPending
         ? Colors.amber
-        : _statusColor(widget.location.status, widget.location.isOnline);
+        : _statusColor(status, online);
     final statusIcn = isValidationPending
         ? Icons.hourglass_top
-        : _statusIcon(widget.location.status, widget.location.isOnline);
+        : _statusIcon(status, online);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -556,18 +623,7 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
               child: SizedBox(
                 width: double.infinity,
-                // Filled, as Send message: an outlined button that is
-                // active looked greyed, and whiter once disabled.
-                child: FilledButton.icon(
-                  // Greyed once connected, and while an attempt runs.
-                  onPressed: _connecting || _connected
-                      ? null
-                      : _attemptToConnect,
-                  icon: const Icon(Icons.link),
-                  label: Text(
-                    _connecting ? 'Trying to connect...' : 'Attempt to connect',
-                  ),
-                ),
+                child: _connectButton(),
               ),
             ),
             const SizedBox(height: 20),
