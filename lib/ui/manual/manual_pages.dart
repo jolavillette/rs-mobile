@@ -294,9 +294,9 @@ What RetroShare costs the phone, over the last time in background, the last
   RetroShare, in mAh. This part shows only once Android lets RetroShare
   read it, which takes a computer with adb, once:
 
-`adb shell pm grant cc.retroshare.retroshare android.permission.BATTERY_STATS`
+`adb shell pm grant org.novashare.app android.permission.BATTERY_STATS`
 
-`adb shell pm grant cc.retroshare.retroshare android.permission.DUMP`
+`adb shell pm grant org.novashare.app android.permission.DUMP`
 
 The figures build up while RetroShare runs: they are taken each time the
 phone wakes up anyway, never by waking it.
