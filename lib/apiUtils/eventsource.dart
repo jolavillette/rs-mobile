@@ -164,6 +164,20 @@ Future<void> registerChatEvent(
   );
 }
 
+/// What a tap on the notification of [message] opens (see
+/// openChatOfNotification): its room, its distant chat or its direct chat.
+String chatNotificationTarget(ChatMessage message) {
+  bool named(String? id) =>
+      id != null && id.isNotEmpty && !RegExp(r'^0+$').hasMatch(id);
+  if (message.isLobbyMessage()) {
+    return 'room:${message.chatId?.lobbyId?.xstr64 ?? ''}';
+  }
+  final distantId = message.chatId?.distantChatId;
+  if (named(distantId)) return 'distant:$distantId';
+  final peerId = message.chatId?.peerId;
+  return 'peer:${named(peerId) ? peerId : message.chatId?.broadcastStatusPeerId ?? ''}';
+}
+
 // Show the incoming chat  message  notification when app is in background/ resume state
 Future<void> showChatNotify(ChatMessage message, BuildContext context) async {
   if (message.msg?.isNotEmpty == true && (message.incoming ?? false)) {
@@ -231,6 +245,7 @@ Future<void> showChatNotify(ChatMessage message, BuildContext context) async {
         message.isLobbyMessage()
             ? '${roomChatLobby.getChatSenderName(message)}: $parsedMsg'
             : parsedMsg,
+        target: chatNotificationTarget(message),
       );
     }
   }
