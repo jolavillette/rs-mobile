@@ -11,8 +11,8 @@ import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/nickname_color.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/provider/room.dart';
-import 'package:retroshare/ui/home/add_friend_dialog.dart';
 import 'package:retroshare/ui/room/voice_message_widget.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:video_player/video_player.dart';
@@ -375,6 +375,9 @@ class MessageDelegate extends StatelessWidget {
       return match.group(0) ?? '';
     });
 
+    // A web address written as plain text is a link too, as on the desktop.
+    processedContent = linkifyHtml(processedContent);
+
     // A long press selects text, with Quote first in the menu, then Android's
     // own Copy / Share / Select all, as in any messenger: the toolbar shows
     // its first entries only, the others go behind its three dots.
@@ -403,9 +406,7 @@ class MessageDelegate extends StatelessWidget {
         data: processedContent,
         shrinkWrap: true,
         onLinkTap: (url, attributes, element) {
-          if (url != null && isFriendLink(url)) {
-            addFriendFromLink(context, url);
-          }
+          if (url != null) openMessageLink(context, url);
         },
         extensions: [
         TagExtension(
@@ -456,13 +457,16 @@ class MessageDelegate extends StatelessWidget {
           tagsToExtend: {'a'},
           builder: (extensionContext) {
             final href = extensionContext.attributes['href'];
-            if (href != null && href.contains('retroshare://file')) {
+            if (href != null &&
+                (href.contains('retroshare://file') ||
+                    href.contains('retroshare://extra'))) {
               var name = 'Unknown file';
               var size = 0;
               var hash = '';
               List<int>? waveform;
 
-              if (href.startsWith('retroshare://file?')) {
+              if (href.startsWith('retroshare://file?') ||
+                  href.startsWith('retroshare://extra?')) {
                 try {
                   final uri = Uri.parse(href);
                   name = Uri.decodeComponent(
@@ -509,7 +513,7 @@ class MessageDelegate extends StatelessWidget {
               }
             }
             final text = extensionContext.element?.text ?? href ?? '';
-            return Text(
+            final link = Text(
               text,
               style: TextStyle(
                 color: textColor ??
@@ -518,6 +522,13 @@ class MessageDelegate extends StatelessWidget {
                         : Theme.of(context).colorScheme.onSecondaryContainer),
                 decoration: TextDecoration.underline,
               ),
+            );
+            // This builder draws every link that is not a file, so the tap
+            // is handled here: onLinkTap never sees these links.
+            if (href == null) return link;
+            return GestureDetector(
+              onTap: () => openMessageLink(context, href),
+              child: link,
             );
           },
         ),
