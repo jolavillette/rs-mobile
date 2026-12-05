@@ -15,6 +15,11 @@ import 'package:retroshare_api_wrapper/retroshare.dart';
 /// to the background or comes back.
 AuthToken? _token;
 
+/// Whether the app is in background, as its lifecycle last said. The app can
+/// go to the background while the login runs, before the token is there:
+/// applyPhoneMode() then tells the core.
+bool _quiet = false;
+
 /// Tells the core that it runs on a phone. Called at each login. Errors are
 /// logged, never thrown: a libretroshare without MobileLink answers an error,
 /// and the app works as before.
@@ -31,10 +36,14 @@ Future<void> applyPhoneMode(AuthToken token) async {
   } catch (error) {
     debugPrint('MobileLink: /rsMobileLink/setPhoneMode failed: $error');
   }
+  // Without this the core stays active, and keeps the phone awake, as long
+  // as the app stays in background.
+  if (_quiet) await setPhoneQuiet(true);
 }
 
 /// Tells the core whether the app is in background. Errors are logged.
 Future<void> setPhoneQuiet(bool quiet) async {
+  _quiet = quiet;
   final token = _token;
   if (token == null) return;
   try {
