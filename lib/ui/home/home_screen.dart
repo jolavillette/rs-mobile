@@ -112,8 +112,10 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   /// Loads rooms (unless [withRooms] is false), identities, friends and
-  /// invitations, each on its own. The providers are looked up before the
-  /// first await: the screen may be gone by the time a step ends.
+  /// invitations, each on its own and all at once, the core serving several
+  /// requests at a time. The providers are looked up before the first await:
+  /// the screen may be gone by the time a step ends. Returns the names of the
+  /// steps that failed.
   Future<List<String>> _loadData(
     BuildContext context, {
     bool withRooms = true,
@@ -121,16 +123,19 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final chatLobby = Provider.of<ChatLobby>(context, listen: false);
     final roomChat = Provider.of<RoomChatLobby>(context, listen: false);
     final friends = Provider.of<FriendLocations>(context, listen: false);
-    final failed = <String>[];
-    for (final (name, step) in <(String, Future<void> Function())>[
+    final steps = <(String, Future<void> Function())>[
       if (withRooms) ('chat rooms', chatLobby.fetchAndUpdate),
       ('identities', roomChat.fetchAndUpdate),
       ('friends', friends.fetchfriendLocation),
       ('invitations', chatLobby.checkForNewInvites),
-    ]) {
-      if (!await _loadStep(name, step)) failed.add(name);
-    }
-    return failed;
+    ];
+    final succeeded = await Future.wait(
+      [for (final (name, step) in steps) _loadStep(name, step)],
+    );
+    return [
+      for (var i = 0; i < steps.length; i++)
+        if (!succeeded[i]) steps[i].$1,
+    ];
   }
 
   Future<void> _fetchInitialData() async {
@@ -145,8 +150,9 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final failed = <String>[];
 
     // The home waits only for the chat rooms, what it shows first. The live
-    // chat events come next, so that no message is missed, then the rest
-    // loads behind the home: identities, friends, invitations, badge.
+    // chat events come next, so that no message is missed, and the rest
+    // loads behind the home at the same time: identities, friends,
+    // invitations. The badge comes last.
     if (!await _loadStep('chat rooms', chatLobby.fetchAndUpdate)) {
       failed.add('chat rooms');
     }
@@ -156,6 +162,7 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     });
 
     // The live chat events are registered whatever failed above.
+    final rest = _loadData(context, withRooms: false);
     if (authToken != null && !_isEventRegistered) {
       final registered = await _loadStep(
         'chat events',
@@ -167,8 +174,7 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         failed.add('chat events');
       }
     }
-    if (!mounted) return;
-    failed.addAll(await _loadData(context, withRooms: false));
+    failed.addAll(await rest);
     if (!mounted) return;
     await _loadStep('badge', () => BadgeHelper.updateAppBadge(context));
 
