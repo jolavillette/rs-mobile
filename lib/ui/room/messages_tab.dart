@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 import 'package:retroshare/common/bottom_bar.dart';
 import 'package:retroshare/common/chat_image.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/common/show_dialog.dart';
 import 'package:retroshare/common/sticker_picker.dart';
 import 'package:retroshare/common/styles.dart';
@@ -1574,9 +1575,10 @@ class MessagesTabState extends State<MessagesTab> {
   /// starting outside a tag lost its first lines there.
   static String _textToHtml(String text) {
     if (text.isEmpty) return '';
-    final html = const HtmlEscape(HtmlEscapeMode.element)
-        .convert(text)
-        .replaceAll(RegExp(r'\r\n|\r|\n'), '<br/>');
+    // A link the app copied with a title goes as the desktop sends links.
+    final escaped =
+        titleCopiedLinks(const HtmlEscape(HtmlEscapeMode.element).convert(text));
+    final html = escaped.replaceAll(RegExp(r'\r\n|\r|\n'), '<br/>');
     return '<span>$html</span>';
   }
 
