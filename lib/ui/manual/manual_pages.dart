@@ -237,6 +237,10 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
 - **Message Bubble Style** and **Theme Mode**: how the chats look.
 - **Accept chat from**: who may open a distant chat with you: everyone,
   your contacts only, or nobody.
+- **Send read receipts**: in a distant chat, tells the author when you have
+  read their message. Off by default. Your own messages in a distant chat
+  show three dots on their way, one check once delivered, and two blue
+  checks once read by someone who sends read receipts.
 
 ## History
 
