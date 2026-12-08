@@ -314,12 +314,17 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
 
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed:
-                          _cleaningAddresses ? null : _cleanAllAddresses,
-                      icon: const Icon(Icons.cleaning_services_outlined),
-                      label: const Text(
-                        "Clean old addresses (mine and friends')",
+                    child: Tooltip(
+                      message: 'Keeps only the current addresses of this '
+                          'node and of every friend node; a node sends its '
+                          'other addresses again when it connects',
+                      child: OutlinedButton.icon(
+                        onPressed:
+                            _cleaningAddresses ? null : _cleanAllAddresses,
+                        icon: const Icon(Icons.cleaning_services_outlined),
+                        label: const Text(
+                          "Clean addresses (mine and friends')",
+                        ),
                       ),
                     ),
                   ),
@@ -565,12 +570,11 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
     return '${scaled.toStringAsFixed(1)} ${suffixes[suffixIndex]}';
   }
 
-  /// The request of Clean old addresses runs: its button waits.
+  /// The request of Clean addresses runs: its button waits.
   bool _cleaningAddresses = false;
 
-  /// The core drops, for this node and every friend node, the addresses not
-  /// seen for 30 days and the private ones outside our networks. The
-  /// current addresses stay.
+  /// The core keeps, for this node and every friend node, only the current
+  /// addresses. A node sends its other addresses again when it connects.
   Future<void> _cleanAllAddresses() async {
     final authToken =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
@@ -596,7 +600,7 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
           removed < 0
               ? 'Could not clean the addresses.'
               : removed == 0
-                  ? '0 addresses removed: none is older than 30 days'
+                  ? '0 addresses removed'
                   : removed == 1
                       ? '1 address removed'
                       : '$removed addresses removed',

@@ -272,10 +272,10 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
     await _fetchPeerDetails();
   }
 
-  /// The desktop's "Clean old addresses": the core drops the addresses of
-  /// this node not seen for 30 days and the private ones outside our
-  /// networks. The node's current addresses stay.
-  Future<void> _cleanOldAddresses() async {
+  /// The desktop's "Clean addresses": the core keeps only the current
+  /// addresses of this node. The node sends its other addresses again when
+  /// it connects.
+  Future<void> _cleanAddresses() async {
     final authToken =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
     final peerId = widget.location.rsPeerId;
@@ -301,7 +301,7 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
           removed < 0
               ? 'Could not clean the addresses.'
               : removed == 0
-                  ? '0 addresses removed: none is older than 30 days'
+                  ? '0 addresses removed'
                   : removed == 1
                       ? '1 address removed'
                       : '$removed addresses removed',
@@ -923,7 +923,7 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
   }
 
   /// The addresses the core remembers for the node, each with a button to
-  /// remove it, and Clean old addresses under the list.
+  /// remove it, and Clean addresses under the list.
   Widget _knownAddressesTile(BuildContext context) {
     final theme = Theme.of(context);
     final entries = (_det['ipAddressList'] as List?)
@@ -1008,11 +1008,15 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
             ),
           Padding(
             padding: const EdgeInsets.only(left: 40, top: 4),
-            child: OutlinedButton.icon(
-              onPressed:
-                  _cleaning || entries.isEmpty ? null : _cleanOldAddresses,
-              icon: const Icon(Icons.cleaning_services_outlined),
-              label: const Text('Clean old addresses'),
+            child: Tooltip(
+              message: 'Keeps only the current addresses of this node; the '
+                  'node sends its other addresses again when it connects',
+              child: OutlinedButton.icon(
+                onPressed:
+                    _cleaning || entries.isEmpty ? null : _cleanAddresses,
+                icon: const Icon(Icons.cleaning_services_outlined),
+                label: const Text('Clean addresses'),
+              ),
             ),
           ),
         ],
