@@ -315,9 +315,11 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: Tooltip(
-                      message: 'Keeps only the current addresses of this '
-                          'node and of every friend node; a node sends its '
-                          'other addresses again when it connects',
+                      message: 'Removes the addresses of unknown origin, '
+                          'for this node and every friend node. The current '
+                          'addresses stay, and the ones a node gave itself, '
+                          'the ones a connection reached and the ones you '
+                          'entered.',
                       child: OutlinedButton.icon(
                         onPressed:
                             _cleaningAddresses ? null : _cleanAllAddresses,
@@ -573,8 +575,10 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
   /// The request of Clean addresses runs: its button waits.
   bool _cleaningAddresses = false;
 
-  /// The core keeps, for this node and every friend node, only the current
-  /// addresses. A node sends its other addresses again when it connects.
+  /// The core removes, for this node and every friend node, the addresses
+  /// of unknown origin. The current addresses stay, and the ones a node
+  /// gave itself, the ones a connection reached and the ones the user
+  /// entered.
   Future<void> _cleanAllAddresses() async {
     final authToken =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;

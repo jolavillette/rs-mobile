@@ -272,9 +272,10 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
     await _fetchPeerDetails();
   }
 
-  /// The desktop's "Clean addresses": the core keeps only the current
-  /// addresses of this node. The node sends its other addresses again when
-  /// it connects.
+  /// The desktop's "Clean addresses": the core removes the addresses of
+  /// unknown origin. The node's current addresses stay, and the ones it
+  /// gave itself, the ones a connection reached and the ones the user
+  /// entered.
   Future<void> _cleanAddresses() async {
     final authToken =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
@@ -1009,8 +1010,10 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
           Padding(
             padding: const EdgeInsets.only(left: 40, top: 4),
             child: Tooltip(
-              message: 'Keeps only the current addresses of this node; the '
-                  'node sends its other addresses again when it connects',
+              message: 'Removes the addresses of unknown origin. The '
+                  'current addresses of this node stay, and the ones it '
+                  'gave itself, the ones a connection reached and the ones '
+                  'you entered.',
               child: OutlinedButton.icon(
                 onPressed:
                     _cleaning || entries.isEmpty ? null : _cleanAddresses,
