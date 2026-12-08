@@ -312,6 +312,19 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
                   ),
                   const SizedBox(height: 16),
 
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed:
+                          _cleaningAddresses ? null : _cleanAllAddresses,
+                      icon: const Icon(Icons.cleaning_services_outlined),
+                      label: const Text(
+                        "Clean old addresses (mine and friends')",
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   _statusTile(
                     context: context,
                     title: 'DHT',
@@ -550,5 +563,45 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
       suffixIndex++;
     }
     return '${scaled.toStringAsFixed(1)} ${suffixes[suffixIndex]}';
+  }
+
+  /// The request of Clean old addresses runs: its button waits.
+  bool _cleaningAddresses = false;
+
+  /// The core drops, for this node and every friend node, the addresses not
+  /// seen for 30 days and the private ones outside our networks. The
+  /// current addresses stay.
+  Future<void> _cleanAllAddresses() async {
+    final authToken =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (authToken == null || _cleaningAddresses) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _cleaningAddresses = true);
+    var removed = -1;
+    try {
+      final res = await rsApiCall(
+        '/rsPeers/cleanAllAddressHistories',
+        authToken: authToken,
+      );
+      final n = res['retval'];
+      if (n is num) removed = n.toInt();
+    } catch (e) {
+      debugPrint('Error cleaning the address histories: $e');
+    }
+    if (!mounted) return;
+    setState(() => _cleaningAddresses = false);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          removed < 0
+              ? 'Could not clean the addresses.'
+              : removed == 0
+                  ? 'No old address to remove'
+                  : removed == 1
+                      ? '1 address removed'
+                      : '$removed addresses removed',
+        ),
+      ),
+    );
   }
 }

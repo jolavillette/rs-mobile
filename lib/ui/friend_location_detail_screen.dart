@@ -36,6 +36,9 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
   /// so the button stays on "trying" a little after.
   DateTime? _tryingSeen;
 
+  /// A request to remove known addresses runs: their buttons wait.
+  bool _cleaning = false;
+
   /// Short: small and easy to scan. Long: the whole certificate, with the
   /// friend's PGP key.
   bool _longFormat = false;
@@ -229,6 +232,84 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
     }
     await friends.fetchfriendLocation();
     navigator.pop();
+  }
+
+  /// Removes one address from what the core remembers of this node, as the
+  /// desktop's "Remove selected". [entry] is an entry of
+  /// RsPeerDetails::ipAddressList; the core reads the address at its start.
+  Future<void> _removeKnownAddress(String entry) async {
+    final authToken =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    final peerId = widget.location.rsPeerId;
+    final address = entry.trim().split(RegExp(r'\s+')).first;
+    if (authToken == null || peerId.isEmpty || address.isEmpty || _cleaning) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _cleaning = true);
+    var removed = false;
+    try {
+      final res = await rsApiCall(
+        '/rsPeers/removeAddressFromHistory',
+        authToken: authToken,
+        params: {'sslId': peerId, 'address': address},
+      );
+      removed = res['retval'] == true;
+    } catch (e) {
+      debugPrint('Error removing a known address: $e');
+    }
+    if (!mounted) return;
+    await _fetchPeerDetails();
+    if (!mounted) return;
+    setState(() => _cleaning = false);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          removed ? '1 address removed' : 'Could not remove this address.',
+        ),
+      ),
+    );
+  }
+
+  /// The desktop's "Clean old addresses": the core drops the addresses of
+  /// this node not seen for 30 days and the private ones outside our
+  /// networks. The node's current addresses stay.
+  Future<void> _cleanOldAddresses() async {
+    final authToken =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    final peerId = widget.location.rsPeerId;
+    if (authToken == null || peerId.isEmpty || _cleaning) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _cleaning = true);
+    var removed = -1;
+    try {
+      final res = await rsApiCall(
+        '/rsPeers/cleanAddressHistory',
+        authToken: authToken,
+        params: {'sslId': peerId},
+      );
+      final n = res['retval'];
+      if (n is num) removed = n.toInt();
+    } catch (e) {
+      debugPrint('Error cleaning the known addresses: $e');
+    }
+    if (!mounted) return;
+    await _fetchPeerDetails();
+    if (!mounted) return;
+    setState(() => _cleaning = false);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          removed < 0
+              ? 'Could not clean the addresses.'
+              : removed == 0
+                  ? 'No old address to remove'
+                  : removed == 1
+                      ? '1 address removed'
+                      : '$removed addresses removed',
+        ),
+      ),
+    );
   }
 
   bool get _connected {
@@ -839,18 +920,101 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
     );
   }
 
+  /// The addresses the core remembers for the node, each with a button to
+  /// remove it, and Clean old addresses under the list.
   Widget _knownAddressesTile(BuildContext context) {
+    final theme = Theme.of(context);
     final entries = (_det['ipAddressList'] as List?)
-            ?.map((e) => _knownAddress(e.toString()))
-            .where((e) => e.isNotEmpty)
+            ?.map((e) => e.toString())
+            .where((e) => _knownAddress(e).isNotEmpty)
             .toList() ??
         const <String>[];
-    return _infoTile(
-      context,
-      'Known addresses (${entries.length})',
-      entries.isEmpty ? 'No address history' : entries.join('\n'),
-      Icons.history,
-      maxLines: 30,
+    final label = 'Known addresses (${entries.length})';
+    final valueStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontFamily: 'Oxygen',
+      fontWeight: FontWeight.w600,
+    );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.history, color: theme.colorScheme.primary),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.secondary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.copy, size: 18),
+                tooltip: 'Copy to clipboard',
+                onPressed: entries.isEmpty
+                    ? null
+                    : () {
+                        Clipboard.setData(
+                          ClipboardData(
+                            text: entries.map(_knownAddress).join('\n'),
+                          ),
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('$label copied'),
+                            duration: const Duration(seconds: 1),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+              ),
+            ],
+          ),
+          if (entries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 40, bottom: 6),
+              child: Text('No address history', style: valueStyle),
+            ),
+          for (final entry in entries)
+            Padding(
+              padding: const EdgeInsets.only(left: 40),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(_knownAddress(entry), style: valueStyle),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: 'Remove this address',
+                    onPressed:
+                        _cleaning ? null : () => _removeKnownAddress(entry),
+                  ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(left: 40, top: 4),
+            child: OutlinedButton.icon(
+              onPressed:
+                  _cleaning || entries.isEmpty ? null : _cleanOldAddresses,
+              icon: const Icon(Icons.cleaning_services_outlined),
+              label: const Text('Clean old addresses'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
