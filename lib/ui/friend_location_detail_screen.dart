@@ -258,17 +258,18 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
     } catch (e) {
       debugPrint('Error removing a known address: $e');
     }
-    if (!mounted) return;
-    await _fetchPeerDetails();
-    if (!mounted) return;
-    setState(() => _cleaning = false);
+    // The answer first: reading the node again may take long.
     messenger.showSnackBar(
       SnackBar(
         content: Text(
           removed ? '1 address removed' : 'Could not remove this address.',
         ),
+        behavior: SnackBarBehavior.floating,
       ),
     );
+    if (!mounted) return;
+    setState(() => _cleaning = false);
+    await _fetchPeerDetails();
   }
 
   /// The desktop's "Clean old addresses": the core drops the addresses of
@@ -293,23 +294,24 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
     } catch (e) {
       debugPrint('Error cleaning the known addresses: $e');
     }
-    if (!mounted) return;
-    await _fetchPeerDetails();
-    if (!mounted) return;
-    setState(() => _cleaning = false);
+    // The answer first: reading the node again may take long.
     messenger.showSnackBar(
       SnackBar(
         content: Text(
           removed < 0
               ? 'Could not clean the addresses.'
               : removed == 0
-                  ? 'No old address to remove'
+                  ? '0 addresses removed: none is older than 30 days'
                   : removed == 1
                       ? '1 address removed'
                       : '$removed addresses removed',
         ),
+        behavior: SnackBarBehavior.floating,
       ),
     );
+    if (!mounted) return;
+    setState(() => _cleaning = false);
+    await _fetchPeerDetails();
   }
 
   bool get _connected {

@@ -596,11 +596,12 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
           removed < 0
               ? 'Could not clean the addresses.'
               : removed == 0
-                  ? 'No old address to remove'
+                  ? '0 addresses removed: none is older than 30 days'
                   : removed == 1
                       ? '1 address removed'
                       : '$removed addresses removed',
         ),
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
