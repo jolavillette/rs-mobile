@@ -7,10 +7,14 @@ import 'package:retroshare_api_wrapper/retroshare.dart';
 /// News from the core about a forum or a channel: a group of [kind] or its
 /// posts changed. [groupId] is empty when the core does not say which.
 class GxsChange {
-  const GxsChange(this.kind, this.groupId);
+  const GxsChange(this.kind, this.groupId, {this.newPostId});
 
   final GxsContentKind kind;
   final String groupId;
+
+  /// When the news is a post that arrived: its id, empty when the core does
+  /// not say which. Null for any other news.
+  final String? newPostId;
 }
 
 /// The forum and channel events of the core, followed once per login, of
@@ -23,6 +27,9 @@ class GxsChanges {
 
   static final _changes = StreamController<GxsChange>.broadcast();
   static String? _login;
+
+  // NEW_MESSAGE of RsChannelEventCode and of RsForumEventCode.
+  static const _newMessage = 0x03;
 
   // RsChannelEventCode: NEW_CHANNEL, UPDATED_CHANNEL, NEW_MESSAGE,
   // UPDATED_MESSAGE, SUBSCRIBE_STATUS_CHANGED, DELETED_CHANNEL.
@@ -44,6 +51,7 @@ class GxsChanges {
         RsEventType.GXS_CHANNELS,
         'mChannelEventCode',
         'mChannelGroupId',
+        'mChannelMsgId',
         _channelCodes,
       );
       _follow(
@@ -52,6 +60,7 @@ class GxsChanges {
         RsEventType.GXS_FORUMS,
         'mForumEventCode',
         'mForumGroupId',
+        'mForumMsgId',
         _forumCodes,
       );
     }
@@ -64,6 +73,7 @@ class GxsChanges {
     RsEventType type,
     String codeKey,
     String groupKey,
+    String postKey,
     Set<int> codes,
   ) {
     unawaited(
@@ -74,7 +84,16 @@ class GxsChanges {
           final code = event[codeKey];
           if (code is! int || !codes.contains(code)) return;
           final groupId = event[groupKey];
-          _changes.add(GxsChange(kind, groupId is String ? groupId : ''));
+          final postId = event[postKey];
+          _changes.add(
+            GxsChange(
+              kind,
+              groupId is String ? groupId : '',
+              newPostId: code == _newMessage
+                  ? (postId is String ? postId : '')
+                  : null,
+            ),
+          );
         },
         token,
         onError: (Object e, [StackTrace? _]) {

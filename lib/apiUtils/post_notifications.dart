@@ -60,12 +60,10 @@ class PostNotifier {
 
   static const _channel = 'retroshare_posts';
 
-  // RsForumEventCode::NEW_MESSAGE and RsChannelEventCode::NEW_MESSAGE.
-  static const _newMessage = 0x03;
-
   static bool _on = false;
   static String? _login;
   static AuthToken? _token;
+  static StreamSubscription<GxsChange>? _news;
 
   /// When a notification was last shown for each group.
   static final Map<String, DateTime> _last = {};
@@ -73,8 +71,10 @@ class PostNotifier {
   /// The names of the groups, by kind then by id.
   static final Map<GxsContentKind, Map<String, String>> _names = {};
 
-  /// Follows the events of the login of [token], once; [on] says whether
-  /// they give notifications.
+  /// Follows the news of the login of [token], once; [on] says whether the
+  /// new posts give notifications. The news come from GxsChanges, which the
+  /// pages use too: the core's events of a type go to one handler only, a
+  /// second one would take them from the first.
   static void follow(AuthToken token, bool on) {
     _on = on;
     _token = token;
@@ -82,56 +82,13 @@ class PostNotifier {
     if (!on || _login == login) return;
     _login = login;
     _names.clear();
-    _follow(
-      token,
-      GxsContentKind.forums,
-      RsEventType.GXS_FORUMS,
-      'mForumEventCode',
-      'mForumGroupId',
-      'mForumMsgId',
-    );
-    _follow(
-      token,
-      GxsContentKind.channels,
-      RsEventType.GXS_CHANNELS,
-      'mChannelEventCode',
-      'mChannelGroupId',
-      'mChannelMsgId',
-    );
-  }
-
-  static void _follow(
-    AuthToken token,
-    GxsContentKind kind,
-    RsEventType type,
-    String codeKey,
-    String groupKey,
-    String postKey,
-  ) {
-    unawaited(
-      RsEvents.registerEventsHandler(
-        type,
-        (_, dynamic event) {
-          if (event is! Map || event[codeKey] != _newMessage) return;
-          final groupId = event[groupKey];
-          final postId = event[postKey];
-          if (groupId is String && groupId.isNotEmpty) {
-            unawaited(
-              _newPost(kind, groupId, postId is String ? postId : ''),
-            );
-          }
-        },
-        token,
-        onError: (Object e, [StackTrace? _]) {
-          debugPrint('Post notifications: ${kind.noun} events lost: $e');
-        },
-      ).catchError((Object e) {
-        // Followed again at the next login or change of the setting.
-        if (_login == token.toString()) _login = null;
-        debugPrint('Post notifications: cannot follow the ${kind.noun}s: $e');
-        return null;
-      }),
-    );
+    unawaited(_news?.cancel());
+    _news = GxsChanges.of(token).listen((change) {
+      final postId = change.newPostId;
+      if (postId != null && change.groupId.isNotEmpty) {
+        unawaited(_newPost(change.kind, change.groupId, postId));
+      }
+    });
   }
 
   static Future<void> _newPost(
