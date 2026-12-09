@@ -155,10 +155,11 @@ Future<void> showChatNotify(ChatMessage message, BuildContext context) async {
     final subscribedChats =
         Provider.of<ChatLobby>(context, listen: false).subscribedlist;
 
-    // Parse the notification message from the HTML tag.
-    String parsedMsg;
-    final parsed = parse(message.msg).getElementsByTagName('span');
-    parsedMsg = (parsed.isNotEmpty) ? parsed.first.text : message.msg ?? '';
+    // The text of the message without its HTML tags: a message that has no
+    // span (a link, a file) showed them.
+    final parsedMsg = (parse(message.msg).body?.text ?? '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
 
     var isCurrentChat = false;
     final currentChatId =
