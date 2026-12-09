@@ -271,7 +271,7 @@ Widget drawerWidget(
                     navigate('/settings');
                   }),
                   buildNavList(Icons.info_rounded, 'About', () {
-                    navigate('/about');
+                    navigate('/web_help');
                   }),
                   if (Platform.isAndroid)
                     buildNavList(Icons.power_settings_new, 'Quit', () {
