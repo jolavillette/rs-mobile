@@ -15,7 +15,7 @@ Future<void> confirmAndLogOut(BuildContext context) async {
       return AlertDialog(
         title: const Text('Log out?'),
         content: const Text(
-          'RetroShare stops for this node: your friends cannot reach you '
+          'RhizoLink stops for this node: your friends cannot reach you '
           'until you log in again. The password kept on this device, if '
           'any, is forgotten.',
         ),

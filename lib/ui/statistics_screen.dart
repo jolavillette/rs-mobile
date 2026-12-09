@@ -376,7 +376,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   const SizedBox(height: 12),
                   Text(
                     'Speeds over the last ${_refreshPeriod.inSeconds} seconds, in '
-                    'kB/s; totals in MB since RetroShare started on this phone. '
+                    'kB/s; totals in MB since RhizoLink started on this phone. '
                     'Tap a column to sort by it.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,

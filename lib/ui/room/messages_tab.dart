@@ -331,7 +331,7 @@ class MessagesTabState extends State<MessagesTab> {
         );
         if (pausedResp['retval'] == true) {
           debugPrint(
-              'DEBUG: RetroShare hashing process is paused. Resuming it...');
+              'DEBUG: RhizoLink hashing process is paused. Resuming it...');
           await rsApiCall(
             '/rsFiles/togglePauseHashingProcess',
             authToken: authToken,
@@ -697,7 +697,7 @@ class MessagesTabState extends State<MessagesTab> {
         );
         if (pausedResp['retval'] == true) {
           debugPrint(
-              'DEBUG: RetroShare hashing process is paused. Resuming it...');
+              'DEBUG: RhizoLink hashing process is paused. Resuming it...');
           await rsApiCall(
             '/rsFiles/togglePauseHashingProcess',
             authToken: authToken,
@@ -955,7 +955,7 @@ class MessagesTabState extends State<MessagesTab> {
       );
       if (pausedResp['retval'] == true) {
         debugPrint(
-            'DEBUG: RetroShare hashing process is paused. Resuming it...');
+            'DEBUG: RhizoLink hashing process is paused. Resuming it...');
         await rsApiCall(
           '/rsFiles/togglePauseHashingProcess',
           authToken: authToken,

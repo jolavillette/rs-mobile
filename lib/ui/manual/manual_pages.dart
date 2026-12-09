@@ -7,12 +7,12 @@ const manualPages = <String, String>{
   'index': '''
 # Manual
 
-RetroShare Mobile runs a RetroShare node on this phone. It connects only to
+RhizoLink Mobile runs a RhizoLink node on this phone. It connects only to
 the nodes of the people you added as friends, every connection is encrypted,
 and there is no central server.
 
 - [Getting started](start.md)
-- [Home](home.md): your RetroShare ID, adding a friend
+- [Home](home.md): your RhizoLink ID, adding a friend
 - [Network](network.md): your friends' nodes
 - [Bases](homes.md): the friends that save your battery
 - [People](people.md): identities and contacts
@@ -35,7 +35,7 @@ Three notions are worth knowing:
 
 - Your **profile** is your key pair, protected by your password. It is what
   your friends accept when they add you.
-- Your **node** is this installation of RetroShare. One profile can have
+- Your **node** is this installation of RhizoLink. One profile can have
   several nodes, for instance this phone and a desktop.
 - Your **identities** are the names under which you write in chat rooms,
   forums and channels. See [People](people.md).
@@ -43,7 +43,7 @@ Three notions are worth knowing:
 ## How to
 
 1. **Create a profile** at the first start: a name and a password.
-2. **Exchange RetroShare IDs with a friend.** [Home](home.md) shows yours.
+2. **Exchange RhizoLink IDs with a friend.** [Home](home.md) shows yours.
    Both of you must add the other one.
 3. **Wait for the connection.** Your friend then shows as connected in
    [Network](network.md).
@@ -52,23 +52,23 @@ Three notions are worth knowing:
 ## A friend on a desktop
 
 A phone is often asleep, on a mobile network or without a network. A friend
-whose desktop runs a recent RetroShare all the time is a [base](homes.md) for
+whose desktop runs a recent RhizoLink all the time is a [base](homes.md) for
 the phone and keeps it in touch while it sleeps: see
 [The phone in the background](background.md). Have at least one such friend.
 ''',
   'home': '''
 # Home
 
-Home shows **your RetroShare ID**, the text a friend needs to add you.
+Home shows **your RhizoLink ID**, the text a friend needs to add you.
 
 - **Short** or **Long**: the short ID is enough with recent versions of
-  RetroShare; the long one carries your whole certificate.
+  RhizoLink; the long one carries your whole certificate.
 - **Copy**, **Share** and **QR code** give it to your friend the way you
   like.
 
 ## Add a friend
 
-Under "Did you receive a RetroShare ID from your friend?", **Add Friend**
+Under "Did you receive a RhizoLink ID from your friend?", **Add Friend**
 takes the ID your friend gave you, pasted or scanned from a QR code.
 
 Both of you must add the other one. A friend added with a short ID is
@@ -94,7 +94,7 @@ chats.
   available while the friend is not connected.
 - **Send message** opens a direct chat with the node. A message sent while
   the friend is offline waits until the friend connects.
-- The RetroShare ID of the node can be copied, to give it to another node
+- The RhizoLink ID of the node can be copied, to give it to another node
   of yours.
 - **Remove node** removes this node only; **Remove friend** removes the
   friend and all their nodes.
@@ -134,8 +134,8 @@ The menu at the top right of a room gives:
 - **Invite friends** and **Leave room**.
 
 The button beside the text field attaches a picture, a file or a video. A
-file is posted as a RetroShare link: your friends download it from your
-phone, so keep RetroShare running until they have it.
+file is posted as a RhizoLink link: your friends download it from your
+phone, so keep RhizoLink running until they have it.
 
 ## Notifications
 
@@ -206,12 +206,12 @@ While the app is in the background, the base keeps what can wait and lets
 the phone sleep: the phone only wakes up for a few seconds every few
 minutes.
 
-Only recent versions of RetroShare are **phone-friendly**: they can be
-bases, and a node can still refuse to be one. A friend whose RetroShare is
+Only recent versions of RhizoLink are **phone-friendly**: they can be
+bases, and a node can still refuse to be one. A friend whose RhizoLink is
 older is not a base, even if it runs all the time.
 
 In [Network](network.md), a connected node that is not a base shows a
-battery icon. While RetroShare runs in the background, such a node keeps
+battery icon. While RhizoLink runs in the background, such a node keeps
 waking your phone up, which drains the battery and uses mobile data, and
 the messages that come through it may only arrive when you open the app.
 Prefer friends whose nodes are bases, and have at least one: a phone that
@@ -222,7 +222,7 @@ More in [The phone in the background](background.md).
   'background': '''
 # The phone in the background
 
-When you leave the app, RetroShare keeps running in the background, shown by
+When you leave the app, RhizoLink keeps running in the background, shown by
 a permanent notification. To spare the battery and the mobile data, it
 relies on the phone's [bases](homes.md): friends' nodes recent enough to
 act as bases.
@@ -240,7 +240,7 @@ act as bases.
 Without a base connected, the phone still sleeps, and calls its bases each
 time it wakes up.
 
-Swiping the app away from the recent apps only closes its pages: RetroShare
+Swiping the app away from the recent apps only closes its pages: RhizoLink
 keeps running, stays connected and still receives your messages. To stop it,
 use **Quit**, the last entry of the bar at the bottom.
 
@@ -249,14 +249,14 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
   'preferences': '''
 # Preferences
 
-- **Node**: your profile, this node and its RetroShare ID.
+- **Node**: your profile, this node and its RhizoLink ID.
 - **Network**: the addresses of this node, the DHT, and whether this node
   relays the tunnels and searches of other nodes.
 - **Chats**: see [Chat settings](chat-settings.md).
 - **Appearance**: the theme, light, dark or the one of the device.
 - **Permissions**: the services of the node, see
   [Permissions](permissions.md).
-- **RetroShare**: the versions of the app and of its libraries.
+- **RhizoLink**: the versions of the app and of its libraries.
 
 ## Network
 
@@ -294,7 +294,7 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
   'permissions': '''
 # Permissions
 
-Permissions lists every service the RetroShare core runs on this phone, in
+Permissions lists every service the RhizoLink core runs on this phone, in
 groups:
 
 - **Needed by the app**: chats, rooms, identities, the link with your bases
@@ -319,30 +319,30 @@ Statistics has two tabs.
 ## Bandwidth
 
 The traffic of the node, received and sent: the speeds over the last
-seconds in kB/s, and the totals in MB since RetroShare started on this
+seconds in kB/s, and the totals in MB since RhizoLink started on this
 phone; then the same for each service. Tap a column to sort by it.
 
 ## Battery
 
-What RetroShare costs the phone, over the last time in background, the last
+What RhizoLink costs the phone, over the last time in background, the last
 24 hours and the last 7 days. Pull down to measure again.
 
-- **RetroShare**: its average processor use, the seconds per hour it keeps
+- **RhizoLink**: its average processor use, the seconds per hour it keeps
   the phone awake, how often it wakes the phone (for a keep-alive, for an
   arrival), and its packets and kB per hour on Wi-Fi and on the mobile
   network.
 - **Battery of the phone**: how long the phone was awake, what the battery
   lost in mAh and %, the average current, and the rate per day. This counts
-  every application, not RetroShare alone.
-- **RetroShare, as Android counts it**: the battery Android charges to
-  RetroShare, in mAh. This part shows only once Android lets RetroShare
+  every application, not RhizoLink alone.
+- **RhizoLink, as Android counts it**: the battery Android charges to
+  RhizoLink, in mAh. This part shows only once Android lets RhizoLink
   read it, which takes a computer with adb, once:
 
 `adb shell pm grant org.rhizolink.app android.permission.BATTERY_STATS`
 
 `adb shell pm grant org.rhizolink.app android.permission.DUMP`
 
-The figures build up while RetroShare runs: they are taken each time the
+The figures build up while RhizoLink runs: they are taken each time the
 phone wakes up anyway, never by waking it.
 ''',
 };

@@ -21,8 +21,8 @@ void initDesktopTray() {
     print('Successfully loaded tray icon image: size=${iconImage.size}');
     _trayIcon.icon = iconImage;
   }
-  _trayIcon.title = 'RetroShare';
-  _trayIcon.tooltip = 'RetroShare Mobile';
+  _trayIcon.title = 'RhizoLink';
+  _trayIcon.tooltip = 'RhizoLink';
   _trayIcon.isVisible = true;
 
   // Set up the context menu

@@ -717,7 +717,7 @@ class RoomChatLobby with ChangeNotifier {
     try {
       final joined = await RsMsgs.joinChatLobby(lobbyId, idToUse, _authToken);
       if (!joined) {
-        throw Exception('RetroShare rejected the lobby join request');
+        throw Exception('RhizoLink rejected the lobby join request');
       }
     } catch (e) {
       debugPrint('Error joining lobby $lobbyId: $e');

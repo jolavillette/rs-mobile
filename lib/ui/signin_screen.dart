@@ -121,7 +121,7 @@ class SignInScreenState extends State<SignInScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      _showLoginError('The RetroShare service did not answer: $e');
+      _showLoginError('The RhizoLink service did not answer: $e');
     }
   }
 

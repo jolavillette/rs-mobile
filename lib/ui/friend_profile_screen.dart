@@ -101,7 +101,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
         title: const Text('Remove friend'),
         content: Text(
           'Remove $name and ${count == 1 ? 'their node' : 'their $count nodes'}'
-          ' from your friends? You will need their RetroShare ID to add them '
+          ' from your friends? You will need their RhizoLink ID to add them '
           'again.',
         ),
         actions: [

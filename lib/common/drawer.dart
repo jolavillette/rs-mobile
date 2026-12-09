@@ -29,9 +29,9 @@ Future<void> _quitRetroshare(BuildContext context) async {
     context: context,
     builder: (BuildContext dialogContext) {
       return AlertDialog(
-        title: const Text('Quit RetroShare?'),
+        title: const Text('Quit RhizoLink?'),
         content: const Text(
-          'RetroShare stops running in the background: your friends cannot '
+          'RhizoLink stops running in the background: your friends cannot '
           'reach you and nothing is transferred until you open it again.',
         ),
         actions: <Widget>[
@@ -66,7 +66,7 @@ Future<void> _quitRetroshare(BuildContext context) async {
             children: <Widget>[
               CircularProgressIndicator(),
               SizedBox(width: 20),
-              Expanded(child: Text('Quitting RetroShare...')),
+              Expanded(child: Text('Quitting RhizoLink...')),
             ],
           ),
         ),

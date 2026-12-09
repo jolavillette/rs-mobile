@@ -133,7 +133,7 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
           retroshareId = key != null ? Uri.decodeComponent(key) : invite;
         }
       } catch (e) {
-        debugPrint('Error fetching the RetroShare ID: $e');
+        debugPrint('Error fetching the RhizoLink ID: $e');
       }
     }
     if (!mounted) return;
@@ -191,7 +191,7 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
         content: Text(
           wholeFriend
               ? 'Remove $name and all their nodes from your friends? '
-                  'You will need their RetroShare ID to add them again.'
+                  'You will need their RhizoLink ID to add them again.'
               : 'Remove the node "$node" of $name? Their other nodes stay.',
         ),
         actions: [
@@ -390,7 +390,7 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
         title: Text(
           widget.location.locationName.isNotEmpty
               ? widget.location.locationName
-              : 'RetroShare ID',
+              : 'RhizoLink ID',
         ),
         content: SizedBox(
           width: 280,
@@ -750,7 +750,7 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
                   ),
                   _infoTile(
                     context,
-                    'RetroShare version',
+                    'Version',
                     _isLoading
                         ? 'Loading...'
                         : (_version.isNotEmpty ? _version : 'Unknown'),
@@ -824,7 +824,7 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
                   if (!_isLoading) _knownAddressesTile(context),
                   if (_retroshareId.isNotEmpty || _longFormat) ...[
                     const SizedBox(height: 12),
-                    _sectionTitle(context, 'RetroShare ID'),
+                    _sectionTitle(context, 'RhizoLink ID'),
                     SegmentedButton<bool>(
                       segments: const [
                         ButtonSegment(value: false, label: Text('Short')),

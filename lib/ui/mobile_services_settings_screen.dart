@@ -72,7 +72,7 @@ class _MobileServicesSettingsScreenState
         title: Text('Turn on ${service.name}?'),
         content: Text(
           '${service.role}\n\n'
-          '${servicesWithPage.contains(service.type) ? '' : 'RetroShare Mobile cannot show it yet. '}'
+          '${servicesWithPage.contains(service.type) ? '' : 'RhizoLink cannot show it yet. '}'
           'Turned on, it makes this phone use more CPU, mobile data, battery '
           'and storage.',
         ),
@@ -182,7 +182,7 @@ class _MobileServicesSettingsScreenState
               ),
               children: [
                 Text(
-                  'Every service the RetroShare core runs on this phone. The '
+                  'Every service the RhizoLink core runs on this phone. The '
                   'services the app does not need are off: they use CPU, '
                   'mobile data, battery and storage. The app turns them off '
                   'at every start, except the ones you turn on here or from '
