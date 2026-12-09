@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_changes.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/common/notifications.dart';
+import 'package:retroshare/model/app_life_cycle_state.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -141,9 +142,13 @@ class PostNotifier {
     final token = _token;
     if (!_on || token == null || token.toString() != _login) return;
 
-    // The group whose page is open shows its new posts itself, and a post
-    // written here comes back as a new one.
-    if (GxsChangeWatch.openGroups.contains(groupId)) return;
+    // On screen, the group whose page is open shows its new posts itself,
+    // and a post written here comes back as a new one. In the background
+    // that page shows nothing: the post is notified.
+    if (actualApplState == AppLifecycleState.resumed &&
+        GxsChangeWatch.openGroups.contains(groupId)) {
+      return;
+    }
 
     // A group that gets several posts in a row: one notification a minute.
     final now = DateTime.now();
