@@ -148,24 +148,6 @@ Future<void> registerChatEvent(
   );
 }
 
-/// When a notification was last shown for each chat with the app on screen.
-final Map<String, DateTime> _lastForegroundNotification = {};
-
-/// With the app on screen, at most one notification per chat every 20 s:
-/// the lines a base kept for a room come in a row when the app is opened.
-bool _foregroundNotificationDue(ChatMessage message) {
-  final chat = message.isLobbyMessage()
-      ? 'room:${message.chatId?.lobbyId?.xstr64}'
-      : 'chat:${message.chatId?.distantChatId}:${message.chatId?.peerId}';
-  final now = DateTime.now();
-  final last = _lastForegroundNotification[chat];
-  if (last != null && now.difference(last) < const Duration(seconds: 20)) {
-    return false;
-  }
-  _lastForegroundNotification[chat] = now;
-  return true;
-}
-
 // Show the incoming chat  message  notification when app is in background/ resume state
 Future<void> showChatNotify(ChatMessage message, BuildContext context) async {
   if (message.msg?.isNotEmpty == true && (message.incoming ?? false)) {
@@ -239,4 +221,22 @@ Future<void> showChatNotify(ChatMessage message, BuildContext context) async {
       );
     }
   }
+}
+
+/// When a notification was last shown for each chat with the app on screen.
+final Map<String, DateTime> _lastForegroundNotification = {};
+
+/// With the app on screen, at most one notification per chat every 20 s:
+/// the lines a base kept for a room come in a row when the app is opened.
+bool _foregroundNotificationDue(ChatMessage message) {
+  final chat = message.isLobbyMessage()
+      ? 'room:${message.chatId?.lobbyId?.xstr64}'
+      : 'chat:${message.chatId?.distantChatId}:${message.chatId?.peerId}';
+  final now = DateTime.now();
+  final last = _lastForegroundNotification[chat];
+  if (last != null && now.difference(last) < const Duration(seconds: 20)) {
+    return false;
+  }
+  _lastForegroundNotification[chat] = now;
+  return true;
 }
