@@ -226,8 +226,11 @@ Future<void> showChatNotify(ChatMessage message, BuildContext context) async {
       // chat?.unreadCount++; // Commented out due to missing setter error
     }
 
-    // Show notification
-    if (actualApplState != AppLifecycleState.resumed) {
+    // In the background, every message that reaches the phone. With the app
+    // on screen, the messages of a chat that is not the one shown.
+    final onScreen = actualApplState == AppLifecycleState.resumed;
+    if (!onScreen ||
+        (!isCurrentChat && _foregroundNotificationDue(message))) {
       await showChatNotification(
         // Id of notification - convert to string
         message.chatId?.peerId?.toString() ?? '0',
@@ -250,4 +253,22 @@ Future<void> showChatNotify(ChatMessage message, BuildContext context) async {
       );
     }
   }
+}
+
+/// When a notification was last shown for each chat with the app on screen.
+final Map<String, DateTime> _lastForegroundNotification = {};
+
+/// With the app on screen, at most one notification per chat every 20 s:
+/// the lines a base kept for a room come in a row when the app is opened.
+bool _foregroundNotificationDue(ChatMessage message) {
+  final chat = message.isLobbyMessage()
+      ? 'room:${message.chatId?.lobbyId?.xstr64}'
+      : 'chat:${message.chatId?.distantChatId}:${message.chatId?.peerId}';
+  final now = DateTime.now();
+  final last = _lastForegroundNotification[chat];
+  if (last != null && now.difference(last) < const Duration(seconds: 20)) {
+    return false;
+  }
+  _lastForegroundNotification[chat] = now;
+  return true;
 }
