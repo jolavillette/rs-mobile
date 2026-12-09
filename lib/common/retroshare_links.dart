@@ -1,0 +1,281 @@
+import 'dart:async';
+
+import 'package:collection/collection.dart';
+import 'package:flutter/material.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:provider/provider.dart';
+import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/provider/auth.dart';
+import 'package:retroshare/provider/friend_location.dart';
+import 'package:retroshare/provider/identity.dart';
+import 'package:retroshare/provider/room.dart';
+import 'package:retroshare/provider/subscribed.dart';
+import 'package:retroshare/ui/home/add_friend_dialog.dart';
+import 'package:retroshare_api_wrapper/retroshare.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+// Links in messages: web addresses and RetroShare links, made clickable and
+// opened in the browser or in the app.
+
+/// A web address or a RetroShare link written as plain text in a message:
+/// from http://, https://, www. or retroshare:// to the next space or tag.
+final _webAddress =
+    RegExp(r'(https?://|www\.|retroshare://)[^\s<>"]+', caseSensitive: false);
+
+/// Makes links of the web addresses and RetroShare links written as plain
+/// text in the HTML of a message, outside the links it already has.
+String linkifyHtml(String html) {
+  final out = StringBuffer();
+  var inLink = 0;
+  for (final part in RegExp('(<[^>]*>)|([^<]+)').allMatches(html)) {
+    final tag = part.group(1);
+    if (tag != null) {
+      final lower = tag.toLowerCase();
+      if (RegExp(r'^<a[\s>]').hasMatch(lower)) inLink++;
+      if (lower.startsWith('</a') && inLink > 0) inLink--;
+      out.write(tag);
+      continue;
+    }
+    final text = part.group(2)!;
+    if (inLink > 0) {
+      out.write(text);
+      continue;
+    }
+    out.write(text.replaceAllMapped(_webAddress, (match) {
+      var address = match.group(0)!;
+      var after = '';
+      // A space written as an entity, or the punctuation that ends a
+      // sentence, is not part of the address.
+      final space = address.indexOf('&nbsp;');
+      if (space >= 0) {
+        after = address.substring(space);
+        address = address.substring(0, space);
+      }
+      while (address.isNotEmpty &&
+          '.,;:!?)'.contains(address[address.length - 1])) {
+        after = address[address.length - 1] + after;
+        address = address.substring(0, address.length - 1);
+      }
+      if (address.isEmpty) return match.group(0)!;
+      final href =
+          address.toLowerCase().startsWith('www.') ? 'https://$address' : address;
+      return '<a href="$href">$address</a>$after';
+    }),);
+  }
+  return out.toString();
+}
+
+/// What a tap on a link of a message does: a RetroShare ID adds a friend, a
+/// web address opens in the browser, a RetroShare link opens its page in the
+/// app. A kind of RetroShare link the app has no page for says so.
+void openMessageLink(BuildContext context, String link) {
+  // A link copied from a text that was escaped twice keeps "&amp;" between
+  // its parameters, which then go unread.
+  final url = link.trim().replaceAll('&amp;', '&');
+  final lower = url.toLowerCase();
+  if (isFriendLink(url)) {
+    unawaited(addFriendFromLink(context, url));
+  } else if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    unawaited(openWebLink(context, url));
+  } else if (lower.startsWith('retroshare://')) {
+    unawaited(_openRetroShareLink(context, url));
+  }
+}
+
+void _say(String message) => unawaited(Fluttertoast.showToast(msg: message));
+
+/// The kinds of RetroShare links of the desktop (RetroShareLink.cpp) that
+/// open a page here: forum, channel, identity, chat room and person; file
+/// and extra are drawn as attachments, certificate adds a friend.
+Future<void> _openRetroShareLink(BuildContext context, String url) async {
+  final uri = Uri.tryParse(url);
+  final kind = uri?.host.toLowerCase() ?? '';
+  final query = uri?.queryParameters ?? const <String, String>{};
+  switch (kind) {
+    case 'forum':
+      return _openGxsGroup(context, GxsContentKind.forums, query['id']);
+    case 'channel':
+      return _openGxsGroup(context, GxsContentKind.channels, query['id']);
+    case 'identity':
+      return _openIdentity(context, query['gxsid']);
+    case 'chat_room':
+      return _openRoom(context, query['id'], query['name']);
+    case 'person':
+      return _openPerson(context, query['hash'], query['name']);
+  }
+  _say(
+    kind.isEmpty
+        ? 'The app cannot open this RetroShare link yet.'
+        : 'The app cannot open "$kind" links yet.',
+  );
+}
+
+AuthToken? _token(BuildContext context) =>
+    Provider.of<AccountCredentials>(context, listen: false).authtoken;
+
+Future<void> _openGxsGroup(
+  BuildContext context,
+  GxsContentKind kind,
+  String? groupId,
+) async {
+  final token = _token(context);
+  if (token == null) return;
+  if (groupId == null || groupId.isEmpty) {
+    _say('This link is incomplete: it names no ${kind.noun}.');
+    return;
+  }
+  final content = GxsContent(kind, token);
+  try {
+    final info = await content.groupInfo(groupId);
+    if (!context.mounted) return;
+    if (info == null) {
+      final on = await content.serviceOn();
+      _say(
+        on
+            ? 'This ${kind.noun} is not on this phone yet.'
+            : '${kind.title} are off on this phone: turn them on in '
+                'Permissions to open this link.',
+      );
+      return;
+    }
+    unawaited(
+      Navigator.of(context).pushNamed(
+        kind == GxsContentKind.forums ? '/forum' : '/channel',
+        arguments: info.group,
+      ),
+    );
+  } catch (e) {
+    _say('Cannot open this ${kind.noun}: $e');
+  }
+}
+
+Future<void> _openIdentity(BuildContext context, String? gxsId) async {
+  final token = _token(context);
+  if (token == null) return;
+  if (gxsId == null || gxsId.isEmpty) {
+    _say('This link is incomplete: it names no identity.');
+    return;
+  }
+  try {
+    final details = await getIdDetails(gxsId, token);
+    if (!context.mounted) return;
+    if (!details.item1) {
+      _say('This identity is not known on this phone yet.');
+      return;
+    }
+    unawaited(
+      Navigator.of(context)
+          .pushNamed('/profile', arguments: {'id': details.item2}),
+    );
+  } catch (e) {
+    _say('Cannot open this identity: $e');
+  }
+}
+
+/// The lobby id of a chat room link ("L" and 16 hexadecimal digits, as the
+/// core writes a ChatId) as the decimal string the app keys rooms by.
+String? _lobbyIdFromLink(String? id) {
+  if (id == null) return null;
+  var hex = id.trim();
+  if (hex.startsWith('L') || hex.startsWith('l')) hex = hex.substring(1);
+  return BigInt.tryParse(hex, radix: 16)?.toString();
+}
+
+Future<void> _openRoom(
+  BuildContext context,
+  String? id,
+  String? name,
+) async {
+  final lobbyId = _lobbyIdFromLink(id);
+  final current =
+      Provider.of<Identities>(context, listen: false).currentIdentity;
+  final chatLobby = Provider.of<ChatLobby>(context, listen: false);
+  final roomChat = Provider.of<RoomChatLobby>(context, listen: false);
+  if (current == null) return;
+  if (lobbyId == null) {
+    _say('This link is incomplete: it names no room.');
+    return;
+  }
+
+  Object? room =
+      chatLobby.subscribedlist.firstWhereOrNull((c) => c.chatId == lobbyId);
+  if (room == null) {
+    await chatLobby.fetchAndUpdateUnsubscribed(followUp: false);
+    room = chatLobby.unSubscribedlist
+        .firstWhereOrNull((r) => r.lobbyId?.xstr64 == lobbyId);
+  }
+  if (!context.mounted) return;
+  if (room == null) {
+    _say('The room ${name ?? ''} is not visible from this phone: none of '
+        'your friends is in it.');
+    return;
+  }
+  try {
+    final chat = await roomChat.getChat(current, room);
+    if (chat == null || !context.mounted) return;
+    if (room is! Chat) chatLobby.recordJoinedChat(chat);
+    unawaited(
+      Navigator.of(context).pushNamed(
+        '/room',
+        arguments: {'isRoom': true, 'chatData': chat},
+      ),
+    );
+  } catch (e) {
+    _say('Cannot join this room: $e');
+  }
+}
+
+void _openPerson(BuildContext context, String? pgpId, String? name) {
+  if (pgpId == null || pgpId.isEmpty) {
+    _say('This link is incomplete: it names no person.');
+    return;
+  }
+  final friend = Provider.of<FriendLocations>(context, listen: false)
+      .friendlist
+      .firstWhereOrNull((l) => l.rsGpgId.toLowerCase() == pgpId.toLowerCase());
+  if (friend == null) {
+    _say('${name ?? 'This person'} is not your friend: add their RetroShare '
+        'ID to see them.');
+    return;
+  }
+  unawaited(
+    Navigator.of(context)
+        .pushNamed('/friend_profile', arguments: {'gpgId': friend.rsGpgId}),
+  );
+}
+
+/// Opens [url] in the phone's browser once the user agreed, as the desktop
+/// asks: the text of a link can hide where it leads, and the site sees the
+/// phone's address.
+Future<void> openWebLink(BuildContext context, String url) async {
+  final open = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Open this link?'),
+      content: Text(url),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Open'),
+        ),
+      ],
+    ),
+  );
+  if (open != true) return;
+  final uri = Uri.tryParse(url);
+  var opened = false;
+  if (uri != null) {
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Cannot open $url: $e');
+    }
+  }
+  if (!opened) {
+    unawaited(Fluttertoast.showToast(msg: 'No app can open this link'));
+  }
+}
