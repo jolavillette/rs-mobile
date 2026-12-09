@@ -140,6 +140,11 @@ distant chat message, a room line that mentions your name, an invitation,
 and the first line of a room after five minutes of silence. The other lines
 of a room are kept by your friend's desktop until you come back: see
 [The phone in the background](background.md).
+
+The new posts of the forums and channels you follow give no notification
+unless you turn **Notify new posts** on, in the services of the node, under
+Forums and Channels. The friend that serves your phone then wakes it up for
+each new post, also in the background: little, as long as posts are rare.
 ''',
   'history': '''
 # Room history

@@ -99,7 +99,8 @@ class GxsChangeWatch {
     GxsContentKind kind,
     this.reload, {
     String? groupId,
-  }) {
+  }) : _groupId = groupId {
+    if (groupId != null) openGroups.add(groupId);
     _changes = GxsChanges.of(token)
         .where(
           (change) =>
@@ -111,7 +112,11 @@ class GxsChangeWatch {
         .listen((_) => _timer ??= Timer(const Duration(seconds: 1), _fire));
   }
 
+  /// The groups a page is open on: they show their own news.
+  static final Set<String> openGroups = {};
+
   final VoidCallback reload;
+  final String? _groupId;
   late final StreamSubscription<GxsChange> _changes;
   Timer? _timer;
 
@@ -123,6 +128,7 @@ class GxsChangeWatch {
   void cancel() {
     _timer?.cancel();
     _timer = null;
+    if (_groupId != null) openGroups.remove(_groupId);
     unawaited(_changes.cancel());
   }
 }
