@@ -143,9 +143,10 @@ turn **Every room line in the background** on, in the chat settings: see
 [The phone in the background](background.md).
 
 The new posts of the forums and channels you follow give no notification
-unless you turn **Notify new posts** on, in the services of the node, under
-Forums and Channels. The friend that serves your phone then wakes it up for
-each new post, also in the background: little, as long as posts are rare.
+unless you turn **Notify new posts** on, in Preferences, Chats. The friend
+that serves your phone then wakes it up for each new post, also in the
+background: little, as long as posts are rare. Forums or Channels must be on,
+in the services of the node.
 ''',
   'history': '''
 # Room history

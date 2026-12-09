@@ -92,7 +92,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.chat_rounded,
                       iconBgColor: Colors.orange,
                       title: 'Chats',
-                      subtitle: 'Theme, bubble style',
+                      subtitle: 'Theme, bubble style, notifications',
                       onTap: () {
                         Navigator.pushNamed(context, '/chat_settings');
                       },
