@@ -234,6 +234,10 @@ act as bases.
 Without a base connected, the phone still sleeps, and calls its bases each
 time it wakes up.
 
+Swiping the app away from the recent apps only closes its pages: RetroShare
+keeps running, stays connected and still receives your messages. To stop it,
+use **Quit**, the last entry of the bar at the bottom.
+
 What this costs is shown in [Statistics](statistics.md), tab **Battery**.
 ''',
   'preferences': '''
