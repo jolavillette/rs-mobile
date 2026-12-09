@@ -87,6 +87,7 @@ class PostNotifier {
       RsEventType.GXS_FORUMS,
       'mForumEventCode',
       'mForumGroupId',
+      'mForumMsgId',
     );
     _follow(
       token,
@@ -94,6 +95,7 @@ class PostNotifier {
       RsEventType.GXS_CHANNELS,
       'mChannelEventCode',
       'mChannelGroupId',
+      'mChannelMsgId',
     );
   }
 
@@ -103,6 +105,7 @@ class PostNotifier {
     RsEventType type,
     String codeKey,
     String groupKey,
+    String postKey,
   ) {
     unawaited(
       RsEvents.registerEventsHandler(
@@ -110,8 +113,11 @@ class PostNotifier {
         (_, dynamic event) {
           if (event is! Map || event[codeKey] != _newMessage) return;
           final groupId = event[groupKey];
+          final postId = event[postKey];
           if (groupId is String && groupId.isNotEmpty) {
-            unawaited(_newPost(kind, groupId));
+            unawaited(
+              _newPost(kind, groupId, postId is String ? postId : ''),
+            );
           }
         },
         token,
@@ -127,7 +133,11 @@ class PostNotifier {
     );
   }
 
-  static Future<void> _newPost(GxsContentKind kind, String groupId) async {
+  static Future<void> _newPost(
+    GxsContentKind kind,
+    String groupId,
+    String postId,
+  ) async {
     final token = _token;
     if (!_on || token == null || token.toString() != _login) return;
 
@@ -143,18 +153,35 @@ class PostNotifier {
     }
     _last[groupId] = now;
 
-    await _show(kind, groupId, await _name(kind, groupId, token));
+    final name = await _name(kind, groupId, token);
+    final title = await _postTitle(kind, groupId, postId, token);
+    debugPrint(
+      'Post notifications: ${kind.noun} $groupId "$name", '
+      'post $postId "$title"',
+    );
+    await _show(kind, groupId, name, title);
   }
 
+  /// The name of the group: asked for this group alone, then looked up in
+  /// the list of all the groups when the core does not answer that.
   static Future<String> _name(
     GxsContentKind kind,
     String groupId,
     AuthToken token,
   ) async {
     final names = _names.putIfAbsent(kind, () => {});
-    if (!names.containsKey(groupId)) {
+    final content = GxsContent(kind, token);
+    if ((names[groupId] ?? '').isEmpty) {
       try {
-        for (final group in await GxsContent(kind, token).groups()) {
+        final info = await content.groupInfo(groupId);
+        if (info != null) names[groupId] = info.group.name;
+      } catch (e) {
+        debugPrint('Post notifications: cannot read the ${kind.noun}: $e');
+      }
+    }
+    if ((names[groupId] ?? '').isEmpty) {
+      try {
+        for (final group in await content.groups()) {
           names[group.id] = group.name;
         }
       } catch (e) {
@@ -164,17 +191,36 @@ class PostNotifier {
     return names[groupId] ?? '';
   }
 
+  /// The title of the post, empty when the core does not give it.
+  static Future<String> _postTitle(
+    GxsContentKind kind,
+    String groupId,
+    String postId,
+    AuthToken token,
+  ) async {
+    if (postId.isEmpty) return '';
+    try {
+      for (final post in await GxsContent(kind, token).postMetas(groupId)) {
+        if (post.id == postId || post.origId == postId) return post.title;
+      }
+    } catch (e) {
+      debugPrint('Post notifications: cannot read the posts: $e');
+    }
+    return '';
+  }
+
   static Future<void> _show(
     GxsContentKind kind,
     String groupId,
     String name,
+    String postTitle,
   ) async {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
     try {
       await flutterLocalNotificationsPlugin.show(
         id: groupId.hashCode & 0x7fffffff,
-        title: name.isEmpty ? kind.title : name,
-        body: 'New post in this ${kind.noun}',
+        title: name.isEmpty ? 'New post in a ${kind.noun}' : name,
+        body: postTitle.isEmpty ? 'New post in this ${kind.noun}' : postTitle,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             _channel,
