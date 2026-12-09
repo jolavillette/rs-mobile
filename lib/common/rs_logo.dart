@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:retroshare/common/app_brand.dart';
 
-/// The desktop's RetroShare logo: the symbol above the RETROSHARE wordmark
-/// and its tagline, as in the desktop's about box and start window. The
-/// wordmark is Lato with RETRO in blue; SHARE and the tagline are black on a
+/// The desktop's logo: the symbol above the RHIZOLINK wordmark (see
+/// AppBrand) and its tagline, as in the desktop's about box and start
+/// window. The wordmark is Lato with RHIZO in blue; LINK and the tagline are
+/// black on a
 /// light theme and light grey on a dark one, as the desktop's two logo
 /// pictures (logo_web_nobackground.png and its _black variant).
 ///
@@ -40,7 +42,7 @@ class RsLogo extends StatelessWidget {
               'assets/rs-logo.png',
               width: _width,
               height: _width,
-              semanticLabel: 'RetroShare',
+              semanticLabel: AppBrand.name,
             ),
             const SizedBox(height: 28),
             fullWidth(
@@ -54,11 +56,14 @@ class RsLogo extends StatelessWidget {
                     decoration: TextDecoration.none,
                   ),
                   children: [
-                    const TextSpan(
-                      text: 'RETRO',
-                      style: TextStyle(color: _retroBlue),
+                    TextSpan(
+                      text: AppBrand.wordLeft,
+                      style: const TextStyle(color: _retroBlue),
                     ),
-                    TextSpan(text: 'SHARE', style: TextStyle(color: share)),
+                    TextSpan(
+                      text: AppBrand.wordRight,
+                      style: TextStyle(color: share),
+                    ),
                   ],
                 ),
               ),

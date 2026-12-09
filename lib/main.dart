@@ -5,6 +5,7 @@ import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/desktop_tray.dart';
 import 'package:retroshare/apiUtils/mobile_link.dart';
+import 'package:retroshare/common/app_brand.dart';
 import 'package:retroshare/common/notifications.dart';
 import 'package:retroshare/common/theme_data.dart';
 import 'package:retroshare/model/app_life_cycle_state.dart';
@@ -21,6 +22,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final savedThemeMode = await AdaptiveTheme.getThemeMode();
   await initializeNotifications();
+  await AppBrand.load();
   runApp(App(savedThemeMode: savedThemeMode));
 }
 
@@ -101,7 +103,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           child: MaterialApp(
             navigatorKey: navigatorKey,
             debugShowCheckedModeBanner: false,
-            title: 'RetroShare',
+            title: AppBrand.name,
             theme: theme,
             darkTheme: darkTheme,
             initialRoute: '/',
