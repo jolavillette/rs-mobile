@@ -7,6 +7,7 @@ import 'package:retroshare/apiUtils/dht_switch.dart';
 import 'package:retroshare/apiUtils/mobile_link.dart';
 import 'package:retroshare/apiUtils/mobile_services.dart';
 import 'package:retroshare/apiUtils/post_notifications.dart';
+import 'package:retroshare/apiUtils/room_lines.dart';
 import 'package:retroshare/apiUtils/retroshare_service.dart' as mobile_service;
 import 'package:retroshare/apiUtils/turtle_relay.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
@@ -128,6 +129,7 @@ class AccountCredentials with ChangeNotifier {
         await applyDht(token, account.locationId);
         await applyPhoneMode(token);
         await applyPostNotifications(token, account.locationId);
+        await applyAllRoomLines(token, account.locationId);
         return true;
       }
 
@@ -143,6 +145,7 @@ class AccountCredentials with ChangeNotifier {
           await applyDht(token, account.locationId);
           await applyPhoneMode(token);
           await applyPostNotifications(token, account.locationId);
+          await applyAllRoomLines(token, account.locationId);
           return true;
         }
       } catch (error) {
@@ -342,6 +345,7 @@ class AccountCredentials with ChangeNotifier {
         await applyDht(_authToken!, locationId);
         await applyPhoneMode(_authToken!);
         await applyPostNotifications(_authToken!, locationId);
+        await applyAllRoomLines(_authToken!, locationId);
       }
       await fetchAuthAccountList();
 
