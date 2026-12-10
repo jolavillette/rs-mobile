@@ -20,3 +20,31 @@ Future<void> requestGxsSync(
     }
   }
 }
+
+/// Forgets when each friend last sent news for these kinds and asks the
+/// friends online again at once (resetSynchronization in libretroshare):
+/// they send their whole lists, and what the phone lacks comes. It costs
+/// data. False when the library has no such call.
+Future<bool> resetGxsSync(
+  AuthToken token,
+  Iterable<GxsContentKind> kinds,
+) async {
+  var done = true;
+  for (final kind in kinds) {
+    try {
+      final response = await rsApiCall(
+        '${kind.api}/resetSynchronization',
+        authToken: token,
+      );
+      if (response['retval'] is Map && (response['retval'] as Map).isNotEmpty) {
+        // An error_condition: {errorNumber, errorCategory, errorMessage}.
+        final error = response['retval'] as Map;
+        if ((error['errorNumber'] ?? 0) != 0) done = false;
+      }
+    } catch (e) {
+      debugPrint('${kind.title}: the sync reset failed: $e');
+      done = false;
+    }
+  }
+  return done;
+}
