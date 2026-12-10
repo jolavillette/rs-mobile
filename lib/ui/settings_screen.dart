@@ -100,6 +100,20 @@ class SettingsScreenState extends State<SettingsScreen> {
                     _divider(theme),
                     _settingsTile(
                       context: context,
+                      icon: Icons.forum_rounded,
+                      iconBgColor: Colors.green,
+                      title: 'Forums and channels',
+                      subtitle: 'Notifications of new posts',
+                      onTap: () {
+                        Navigator.pushNamed(
+                          context,
+                          '/forums_channels_settings',
+                        );
+                      },
+                    ),
+                    _divider(theme),
+                    _settingsTile(
+                      context: context,
                       icon: Icons.palette_rounded,
                       iconBgColor: Colors.pink,
                       title: 'Appearance',

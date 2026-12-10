@@ -143,10 +143,10 @@ turn **Every room line in the background** on, in the chat settings: see
 [The phone in the background](background.md).
 
 The new posts of the forums and channels you follow give no notification
-unless you turn **Notify new posts** on, in Preferences, Chats. The friend
-that serves your phone then wakes it up for each new post, also in the
-background: little, as long as posts are rare. Forums or Channels must be on,
-in the services of the node.
+unless you turn **Notify new posts** on, in Preferences, Forums and
+channels. The friend that serves your phone then wakes it up for each new
+post, also in the background: little, as long as posts are rare. Forums or
+Channels must be on, in the services of the node.
 ''',
   'history': '''
 # Room history
@@ -225,6 +225,8 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
 - **Network**: the addresses of this node, the DHT, and whether this node
   relays the tunnels and searches of other nodes.
 - **Chats**: see [Chat settings](chat-settings.md).
+- **Forums and channels**: **Notify new posts**, a notification for each
+  new post of the forums and channels you follow, also in the background.
 - **Appearance**: the theme, light, dark or the one of the device.
 - **Permissions**: the services of the node, see
   [Permissions](permissions.md).

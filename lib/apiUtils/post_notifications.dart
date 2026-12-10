@@ -202,7 +202,7 @@ class PostNotifier {
   }
 }
 
-/// The switch of the post notifications, for the chat settings.
+/// The switch of the post notifications, for Preferences, Forums and channels.
 class PostNotificationsCard extends StatefulWidget {
   const PostNotificationsCard({super.key});
 
