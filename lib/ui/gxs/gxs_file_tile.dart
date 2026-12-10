@@ -291,7 +291,7 @@ class _GxsFileTileState extends State<GxsFileTile> {
                 '${(_progress * 100).toStringAsFixed(2)} % of $size · '
                     '${_rate.toStringAsFixed(2)} kB/s',
               _FileState.complete =>
-                '$size · in RhizoLink · long press to save or share',
+                '$size · in RetroShare · long press to save or share',
               _ => size,
             },
             style: TextStyle(fontSize: RsScale.tMeta, color: rs.inkDim),
