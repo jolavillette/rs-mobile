@@ -163,9 +163,64 @@ Map<String, String> _header(String body) {
   return header;
 }
 
-/// Looks at the channel for an APK newer than the installed app. Follows the
-/// channel first if needed.
+const _lastStateKey = 'app_update_last_state';
+const _lastTitleKey = 'app_update_last_title';
+const _lastCheckKey = 'app_update_last_check';
+
+/// Looks at the channel for an APK newer than the installed app, and
+/// remembers what it found for [lastCheckSummary]. Follows the channel first
+/// if needed.
 Future<UpdateCheck> checkForUpdate(AuthToken token) async {
+  final prefs = await SharedPreferences.getInstance();
+  Future<void> remember(String state, String title) async {
+    await prefs.setString(_lastStateKey, state);
+    await prefs.setString(_lastTitleKey, title);
+    await prefs.setInt(
+      _lastCheckKey,
+      DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    );
+  }
+
+  try {
+    final result = await _checkForUpdate(token);
+    await remember(result.state.name, result.update?.title ?? '');
+    return result;
+  } catch (e) {
+    await remember('error', '');
+    rethrow;
+  }
+}
+
+/// What the last look at the channel found, in a line for the About page.
+Future<String> lastCheckSummary() async {
+  final prefs = await SharedPreferences.getInstance();
+  final state = prefs.getString(_lastStateKey);
+  final seconds = prefs.getInt(_lastCheckKey) ?? 0;
+  if (state == null || seconds == 0) return 'Not checked yet';
+  final at = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+  final now = DateTime.now();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final time = '${two(at.hour)}:${two(at.minute)}';
+  final when = at.year == now.year && at.month == now.month && at.day == now.day
+      ? 'at $time'
+      : 'on ${two(at.day)}/${two(at.month)} at $time';
+  switch (state) {
+    case 'available':
+      return '${prefs.getString(_lastTitleKey) ?? 'A newer version'} '
+          'available, tap to install';
+    case 'upToDate':
+      return 'Up to date, checked $when';
+    case 'channelMissing':
+      return 'The channel RhizoLink Updates has not reached this phone yet '
+          '($when)';
+    case 'unsupported':
+      return 'This app does not update itself';
+    default:
+      return 'Could not read the channel, $when';
+  }
+}
+
+Future<UpdateCheck> _checkForUpdate(AuthToken token) async {
   final app = await InstalledApp.read();
   final channelId = _updateChannels[app?.packageName];
   if (app == null || channelId == null) {
