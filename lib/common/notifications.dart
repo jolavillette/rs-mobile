@@ -76,6 +76,9 @@ void configureSelectNotificationSubject(BuildContext context) {
     if (payload == null) return;
     if (payload == '/notification') {
       navigatorKey.currentState?.pushNamed('/notification');
+    } else if (payload == '/app_update') {
+      // A newer version of the app was posted in its channel.
+      unawaited(navigatorKey.currentState?.pushNamed('/app_update'));
     } else {
       await openChatOfNotification(payload);
     }

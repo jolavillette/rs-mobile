@@ -256,7 +256,8 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
 - **Appearance**: the theme, light, dark or the one of the device.
 - **Permissions**: the services of the node, see
   [Permissions](permissions.md).
-- **RhizoLink**: the versions of the app and of its libraries.
+- **About**: the versions of the app and of its libraries, and its
+  [Updates](updates.md).
 
 ## Network
 
@@ -344,5 +345,22 @@ What RhizoLink costs the phone, over the last time in background, the last
 
 The figures build up while RhizoLink runs: they are taken each time the
 phone wakes up anyway, never by waking it.
+''',
+  'updates': '''
+# Updates
+
+New versions of the app are posted in the channel **RhizoLink Updates**,
+which the app follows by itself. When a newer version is there, a
+notification says so; **Install**, in Preferences, About, Updates, downloads
+it through RhizoLink, on Wi-Fi or mobile data, then hands it to Android.
+
+- The first time, Android asks you to allow the app to install apps.
+- Android installs the new version only if it is signed with the same key
+  as the installed app, and asks you to confirm it, unless it lets the app
+  update itself (Android 12 and later, once the app installed itself).
+- The app closes when the new version replaces it; a notification opens it
+  again.
+- The channel reaches the phone from your friends, once **Channels** is on
+  in [Permissions](permissions.md).
 ''',
 };
