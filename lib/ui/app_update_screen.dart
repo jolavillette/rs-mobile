@@ -20,7 +20,6 @@ class AppUpdateScreen extends StatefulWidget {
 class _AppUpdateScreenState extends State<AppUpdateScreen> {
   UpdateCheck? _check;
   bool? _auto;
-  String? _error;
   bool _checking = false;
   bool _downloading = false;
   double? _progress;
@@ -44,10 +43,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     final token =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
     if (token == null) return;
-    setState(() {
-      _checking = true;
-      _error = null;
-    });
+    setState(() => _checking = true);
     try {
       // The newest posts first: the friends online are asked for them, and
       // they take a few seconds to come.
@@ -56,7 +52,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       final check = await checkForUpdate(token);
       if (mounted) setState(() => _check = check);
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      debugPrint('Updates: $e');
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -69,15 +65,14 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     if (!await ensureCanInstall()) {
       if (!mounted) return;
       setState(
-        () => _status = 'Allow this app to install apps in the page Android '
-            'opened, then come back and tap Install again.',
+        () => _status = 'Allow it to install apps, then tap Install again.',
       );
       return;
     }
     setState(() {
       _downloading = true;
       _progress = null;
-      _status = 'Downloading ${update.sizeText} through RetroShare…';
+      _status = null;
     });
     try {
       final path = await downloadUpdate(
@@ -87,14 +82,10 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           if (mounted) setState(() => _progress = fraction);
         },
       );
-      if (!mounted) return;
-      setState(
-        () => _status = 'Downloaded. Android installs it now: the app closes '
-            'when the new version replaces it.',
-      );
       await installUpdate(path);
     } catch (e) {
-      if (mounted) setState(() => _status = 'Not installed: $e');
+      debugPrint('Updates: $e');
+      if (mounted) setState(() => _status = 'Not installed.');
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -102,31 +93,10 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final check = _check;
-    final update = check?.update;
-    final installed = ownVersion.isEmpty ? 'a build made elsewhere' : ownVersion;
-
-    final String state;
-    if (_error != null) {
-      state = 'Could not look at the channel: $_error';
-    } else if (check == null) {
-      state = 'Looking at the channel…';
-    } else {
-      switch (check.state) {
-        case UpdateState.unsupported:
-          state = 'This app does not update itself from a channel.';
-        case UpdateState.channelMissing:
-          state = 'The channel RhizoLink Updates has not reached this phone '
-              'yet. It comes from your friends once Channels is on, in '
-              'Preferences, Permissions.';
-        case UpdateState.upToDate:
-          state = 'This is the newest version posted in the channel.';
-        case UpdateState.available:
-          state = 'A newer version is posted: ${update!.title}, '
-              '${update.sizeText}.';
-      }
-    }
+    final update =
+        check?.state == UpdateState.available ? check?.update : null;
+    final installed = ownVersion.isEmpty ? 'unknown' : ownVersion;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Updates')),
@@ -142,32 +112,26 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Automatic updates'),
-            subtitle: const Text(
-              'Off by default. On, the app looks at the channel at start and '
-              'every six hours, downloads a newer version by itself (on '
-              'Wi-Fi or mobile data) and installs it, with a confirmation '
-              'when Android asks for one.',
-            ),
             value: _auto ?? false,
             onChanged: _auto == null ? null : _setAuto,
           ),
-          const SizedBox(height: 16),
-          Text('Installed', style: text.titleSmall),
-          const SizedBox(height: 4),
-          SelectableText(installed),
-          const SizedBox(height: 16),
-          Text('Channel RhizoLink Updates', style: text.titleSmall),
-          const SizedBox(height: 4),
-          Text(state),
-          const SizedBox(height: 16),
-          if (_downloading)
-            LinearProgressIndicator(value: _progress)
-          else if (update != null && check?.state == UpdateState.available)
-            FilledButton.icon(
-              icon: const Icon(Icons.system_update),
-              label: const Text('Install'),
-              onPressed: () => _install(update),
-            ),
+          const SizedBox(height: 8),
+          const Text('Source: channel RhizoLink Updates'),
+          const SizedBox(height: 8),
+          SelectableText('Installed: $installed'),
+          if (update != null) ...[
+            const SizedBox(height: 8),
+            SelectableText('Available: ${update.version}'),
+            const SizedBox(height: 12),
+            if (_downloading)
+              LinearProgressIndicator(value: _progress)
+            else
+              FilledButton.icon(
+                icon: const Icon(Icons.system_update),
+                label: const Text('Install'),
+                onPressed: () => _install(update),
+              ),
+          ],
           if (_status != null) ...[
             const SizedBox(height: 12),
             Text(_status!),
@@ -177,14 +141,6 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
             icon: const Icon(Icons.refresh),
             label: const Text('Check now'),
             onPressed: _checking || _downloading ? null : _refresh,
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'The download goes through RetroShare, on Wi-Fi or mobile data. '
-            'Android installs the APK only if it is signed with the same key '
-            'as this app, and asks you to confirm, unless it lets the app '
-            'update itself.',
-            style: text.bodySmall,
           ),
         ],
       ),
