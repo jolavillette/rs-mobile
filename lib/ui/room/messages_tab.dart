@@ -42,6 +42,10 @@ class MessagesTab extends StatefulWidget {
 }
 
 class MessagesTabState extends State<MessagesTab> {
+  /// The text typed in each chat and not sent yet, by chat id: it is found
+  /// again when the chat is opened again, until the app is closed.
+  static final Map<String, String> _drafts = {};
+
   final TextEditingController msgController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
@@ -75,6 +79,12 @@ class MessagesTabState extends State<MessagesTab> {
   @override
   void initState() {
     super.initState();
+    final draft = _drafts[widget.chat.chatId];
+    if (draft != null) {
+      msgController.text = draft;
+      msgController.selection =
+          TextSelection.collapsed(offset: draft.length);
+    }
     _focusNode = FocusNode();
     _showEmojiPicker = false;
     _focusNode.addListener(() {
@@ -114,6 +124,14 @@ class MessagesTabState extends State<MessagesTab> {
     _hashingTimer?.cancel();
     _recordingTimer?.cancel();
     _audioRecorder?.dispose();
+    final chatId = widget.chat.chatId;
+    if (chatId != null) {
+      if (msgController.text.trim().isEmpty) {
+        _drafts.remove(chatId);
+      } else {
+        _drafts[chatId] = msgController.text;
+      }
+    }
     msgController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
