@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:retroshare/apiUtils/gxs_changes.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/common/notifications.dart';
@@ -21,8 +22,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 //   version: <app commits>-g<commit> lib <lib commits>-g<commit>
 // and carries the APK. Posts of other platforms or packages are ignored.
 //
-// The app follows the channel, looks at its newest posts at login and every
-// six hours, and offers a newer APK with a notification. The download goes
+// The app follows the channel. With "Automatic updates" on, it looks at its
+// newest posts after login, at each new post and every hour, and installs a
+// newer APK; otherwise Preferences > About > Updates does it. The download goes
 // through RetroShare like any file of a channel post, then Android's
 // installer takes the APK: Android refuses an APK that is not signed with
 // the key of the installed app, whatever the channel holds.
@@ -165,9 +167,46 @@ Map<String, String> _header(String body) {
   return header;
 }
 
-/// Looks at the channel for an APK newer than the installed app. Follows the
-/// channel first if needed.
+const _lastStateKey = 'app_update_last_state';
+const _lastTitleKey = 'app_update_last_title';
+
+/// Looks at the channel for an APK newer than the installed app, and
+/// remembers what it found for [lastCheckSummary]. Follows the channel first
+/// if needed.
 Future<UpdateCheck> checkForUpdate(AuthToken token) async {
+  final prefs = await SharedPreferences.getInstance();
+  Future<void> remember(String state, String title) async {
+    await prefs.setString(_lastStateKey, state);
+    await prefs.setString(_lastTitleKey, title);
+  }
+
+  try {
+    final result = await _checkForUpdate(token);
+    await remember(result.state.name, result.update?.version ?? '');
+    return result;
+  } catch (e) {
+    await remember('error', '');
+    rethrow;
+  }
+}
+
+/// The installed version and, when the last look at the channel found a
+/// newer one, that one: the lines of the About page.
+Future<String> lastCheckSummary() async {
+  final prefs = await SharedPreferences.getInstance();
+  final installed = 'Installed: ${ownVersion.isEmpty ? 'unknown' : ownVersion}';
+  final available = prefs.getString(_lastStateKey) == 'available'
+      ? prefs.getString(_lastTitleKey) ?? ''
+      : '';
+  final lines = [
+    'Source: channel RhizoLink Updates',
+    installed,
+    if (available.isNotEmpty) 'Available: $available',
+  ];
+  return lines.join('\n');
+}
+
+Future<UpdateCheck> _checkForUpdate(AuthToken token) async {
   final app = await InstalledApp.read();
   final channelId = _updateChannels[app?.packageName];
   if (app == null || channelId == null) {
@@ -333,7 +372,11 @@ Future<Map?> _fileDetails(AuthToken token, String hash) async {
 /// path of a complete one.
 String _fullPath(Map info, String name) {
   final path = info['path'] is String ? info['path'] as String : '';
-  if (path.isEmpty || path.endsWith(name)) return path;
+  // A complete file has its full path, whose name may differ from the one
+  // asked for ("name (1).ext" when a file of that name was there).
+  if (path.isEmpty || path.endsWith(name) || FileSystemEntity.isFileSync(path)) {
+    return path;
+  }
   return path.endsWith('/') ? '$path$name' : '$path/$name';
 }
 
@@ -365,8 +408,9 @@ Future<void> setAutoUpdates(bool on) async {
   if (on) unawaited(AppUpdateWatch.checkNow());
 }
 
-/// With the automatic updates on: looks at the channel at login and every
-/// six hours while the app runs, downloads a newer APK and hands it to
+/// With the automatic updates on: looks at the channel a minute after login,
+/// at each new post of the channel and every hour while the app runs,
+/// downloads a newer APK and hands it to
 /// Android's installer, once per APK. Android installs it without a word
 /// when it lets the app update itself; otherwise AppUpdate.kt shows a
 /// notification that opens its confirmation.
@@ -376,16 +420,35 @@ class AppUpdateWatch {
   static Timer? _timer;
   static AuthToken? _token;
   static bool _running = false;
+  static StreamSubscription<GxsChange>? _posts;
+  static Timer? _soon;
 
   static void start(AuthToken token) {
     _token = token;
+    // A new post in the channel of the updates is looked at at once (a few
+    // seconds later, when the whole post is stored); the timer only catches
+    // what the events missed.
+    final channelId = _updateChannels[_packageName];
+    unawaited(_posts?.cancel());
+    _posts = GxsChanges.of(token).listen((change) {
+      if (change.kind == GxsContentKind.channels &&
+          change.newPostId != null &&
+          (channelId == null || change.groupId == channelId)) {
+        _soon?.cancel();
+        _soon = Timer(const Duration(seconds: 10), checkNow);
+      }
+    });
     if (_timer != null) return;
-    _timer = Timer.periodic(const Duration(hours: 6), (_) => checkNow());
+    _timer = Timer.periodic(const Duration(hours: 1), (_) => checkNow());
     // Once the login has settled.
     Timer(const Duration(minutes: 1), checkNow);
   }
 
+  /// This app's id, read once the platform answered; null before.
+  static String? _packageName;
+
   static Future<void> checkNow() async {
+    _packageName ??= (await InstalledApp.read())?.packageName;
     final token = _token;
     if (token == null || _running || !await autoUpdatesOn()) return;
     _running = true;
