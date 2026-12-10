@@ -32,7 +32,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The channel of each application id that updates itself. An app whose id
 /// is not here (CLWS, a build made elsewhere) has no updates.
 const Map<String, String> _updateChannels = {
-  'org.rhizolink.app.debug': 'fe9afd853638806329e7615c975f7095',
+  // "RhizoLink Updates", administered by morkitu.
+  'org.rhizolink.app.debug': 'ab824ec58dde0e96fc0359bb39459ca8',
 };
 
 /// The version of this build, as the posts write it; empty for a build made
