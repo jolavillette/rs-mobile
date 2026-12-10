@@ -228,6 +228,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
               onChanged: () {
                 if (mounted) setState(() {});
               },
+              onUnsubscribe: () => _subscribe(false),
             ),
           ],
           bottom: const TabBar(
