@@ -11,7 +11,11 @@ import 'package:retroshare/provider/auth.dart';
 /// installed, the newest one posted, and the button that downloads it
 /// through RetroShare and hands it to Android's installer.
 class AppUpdateScreen extends StatefulWidget {
-  const AppUpdateScreen({super.key});
+  const AppUpdateScreen({this.installNow = false, super.key});
+
+  /// Opened from the notification of a downloaded update: the user's tap is
+  /// the go, the newest version is installed at once.
+  final bool installNow;
 
   @override
   State<AppUpdateScreen> createState() => _AppUpdateScreenState();
@@ -24,6 +28,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
   bool _downloading = false;
   double? _progress;
   String? _status;
+  bool _installAsked = false;
 
   @override
   void initState() {
@@ -51,6 +56,14 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       await Future<void>.delayed(const Duration(seconds: 5));
       final check = await checkForUpdate(token);
       if (mounted) setState(() => _check = check);
+      final update = check.update;
+      if (widget.installNow &&
+          !_installAsked &&
+          check.state == UpdateState.available &&
+          update != null) {
+        _installAsked = true;
+        unawaited(_install(update));
+      }
     } catch (e) {
       debugPrint('Updates: $e');
     } finally {
