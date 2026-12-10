@@ -138,9 +138,15 @@ enum UpdateState {
 }
 
 class UpdateCheck {
-  UpdateCheck(this.state, [this.update]);
+  UpdateCheck(this.state, [this.update, this.latest = '']);
   final UpdateState state;
+
+  /// The newer APK, when [state] is available.
   final AppUpdate? update;
+
+  /// The version of the newest APK of this app in the channel; empty when
+  /// there is none or the channel could not be read.
+  final String latest;
 }
 
 int? _int(Object? value) {
@@ -168,46 +174,9 @@ Map<String, String> _header(String body) {
   return header;
 }
 
-const _lastStateKey = 'app_update_last_state';
-const _lastTitleKey = 'app_update_last_title';
-
-/// Looks at the channel for an APK newer than the installed app, and
-/// remembers what it found for [lastCheckSummary]. Follows the channel first
-/// if needed.
+/// Looks at the channel for an APK newer than the installed app. Follows
+/// the channel first if needed.
 Future<UpdateCheck> checkForUpdate(AuthToken token) async {
-  final prefs = await SharedPreferences.getInstance();
-  Future<void> remember(String state, String title) async {
-    await prefs.setString(_lastStateKey, state);
-    await prefs.setString(_lastTitleKey, title);
-  }
-
-  try {
-    final result = await _checkForUpdate(token);
-    await remember(result.state.name, result.update?.version ?? '');
-    return result;
-  } catch (e) {
-    await remember('error', '');
-    rethrow;
-  }
-}
-
-/// The installed version and, when the last look at the channel found a
-/// newer one, that one: the lines of the About page.
-Future<String> lastCheckSummary() async {
-  final prefs = await SharedPreferences.getInstance();
-  final installed = 'Installed: ${ownVersion.isEmpty ? 'unknown' : ownVersion}';
-  final available = prefs.getString(_lastStateKey) == 'available'
-      ? prefs.getString(_lastTitleKey) ?? ''
-      : '';
-  final lines = [
-    'Source: channel RhizoLink Updates',
-    installed,
-    if (available.isNotEmpty) 'Available: $available',
-  ];
-  return lines.join('\n');
-}
-
-Future<UpdateCheck> _checkForUpdate(AuthToken token) async {
   final app = await InstalledApp.read();
   final channelId = _updateChannels[app?.packageName];
   if (app == null || channelId == null) {
@@ -283,7 +252,7 @@ Future<UpdateCheck> _checkForUpdate(AuthToken token) async {
     if (version.isEmpty ||
         version == ownVersion ||
         publishTs <= app.lastUpdateTime) {
-      return UpdateCheck(UpdateState.upToDate);
+      return UpdateCheck(UpdateState.upToDate, null, version);
     }
     return UpdateCheck(
       UpdateState.available,
@@ -296,6 +265,7 @@ Future<UpdateCheck> _checkForUpdate(AuthToken token) async {
         size: _int(file['mSize']) ?? 0,
         publishTs: publishTs,
       ),
+      version,
     );
   }
   return UpdateCheck(UpdateState.upToDate);
@@ -411,11 +381,9 @@ Future<void> setAutoUpdates(bool on) async {
 
 /// With the automatic updates on: looks at the channel a minute after login,
 /// at each new post of the channel and every hour while the app runs,
-/// downloads a newer APK and, once the user taps the notification that
-/// says so, hands it to
-/// Android's installer, once per APK. Android installs it without a word
-/// when it lets the app update itself; otherwise AppUpdate.kt shows a
-/// notification that opens its confirmation.
+/// downloads a newer APK, once per APK, and says so in a notification that
+/// opens Updates. The user installs it there (Update, then a confirmation);
+/// the app never installs by itself.
 class AppUpdateWatch {
   AppUpdateWatch._();
 
@@ -470,18 +438,18 @@ class AppUpdateWatch {
           await prefs.setString(_askedKey, update.postId);
           await _notify(
             '${update.version} available',
-            'Android must allow this app to install apps: tap, then Install.',
+            'Android must allow this app to install apps: open Updates.',
           );
         }
         return;
       }
       await prefs.setString(_attemptedKey, update.postId);
       await downloadUpdate(token, update);
-      // Installing closes the app: the user says when.
+      // Installing closes the app: the user does it from Updates when he
+      // wants. The notification only opens that page.
       await _notify(
-        '${update.version} ready',
-        'Downloaded. Tap to install it now: the app closes for the update.',
-        payload: '/app_update_install',
+        '${update.version} available',
+        'Downloaded. Install it from Updates when you want.',
       );
     } catch (e) {
       debugPrint('App update: automatic update failed: $e');
@@ -490,11 +458,7 @@ class AppUpdateWatch {
     }
   }
 
-  static Future<void> _notify(
-    String title,
-    String body, {
-    String payload = '/app_update',
-  }) =>
+  static Future<void> _notify(String title, String body) =>
       flutterLocalNotificationsPlugin.show(
         id: _notificationId,
         title: title,
@@ -506,6 +470,6 @@ class AppUpdateWatch {
             channelDescription: 'New versions of the app',
           ),
         ),
-        payload: payload,
+        payload: '/app_update',
       );
 }
