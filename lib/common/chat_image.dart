@@ -19,15 +19,22 @@ const roomMessageMaxLength = 31000;
 /// characters left for the HTML around it, then base64's 4/3 and 50 more.
 const roomImageMaxBytes = (roomMessageMaxLength - 200) * 3 ~/ 4 - 50;
 
+/// The longest side of an image sent in a private or distant chat (user's
+/// choice): the core carries a message of any length there, split in parts.
+const privateChatImageMaxSide = 1600;
+
 /// What [prepareChatImage] works on, in one object for compute().
 class ChatImageRequest {
-  const ChatImageRequest(this.bytes, {this.maxBytes = 0});
+  const ChatImageRequest(this.bytes, {this.maxBytes = 0, this.maxSide = 0});
 
   /// The image file as picked.
   final Uint8List bytes;
 
   /// The most bytes the encoded image may take; 0 for no limit.
   final int maxBytes;
+
+  /// The longest side, in pixels; 0 for the desktop's [chatImageMaxPixels].
+  final int maxSide;
 }
 
 /// An image ready to be put in a chat message.
@@ -40,7 +47,8 @@ class ChatImage {
 
 /// [request]'s image made ready for a chat message as the desktop makes its
 /// own (RsHtml::makeEmbeddedImage()): turned upright, at most
-/// [chatImageMaxPixels] pixels with its proportions kept, encoded as PNG when
+/// [chatImageMaxPixels] pixels (or, for a private chat, a longest side of
+/// [ChatImageRequest.maxSide]) with its proportions kept, encoded as PNG when
 /// it has transparent pixels and as JPEG (quality 85) otherwise, and, when
 /// there is a byte limit, made narrower until it fits. The desktop also cuts
 /// the colours down to 256 before narrowing; here only the size changes, so
@@ -73,16 +81,29 @@ ChatImage? prepareChatImage(ChatImageRequest request) {
           interpolation: img.Interpolation.average,
         );
 
-  // At most chatImageMaxPixels, in sRGB: what follows works on this.
+  // At most chatImageMaxPixels, or a longest side of maxSide, in sRGB: what
+  // follows works on this.
   final ratio = upright.width / upright.height;
-  final maxWidth = math.max(
-    1,
-    math.min(upright.width, math.sqrt(chatImageMaxPixels * ratio).floor()),
-  );
+  final maxSide = request.maxSide;
+  final int maxWidth;
+  if (maxSide > 0) {
+    maxWidth = math.max(
+      1,
+      math.min(
+        upright.width,
+        upright.width >= upright.height
+            ? maxSide
+            : (maxSide * ratio).floor(),
+      ),
+    );
+  } else {
+    maxWidth = math.max(
+      1,
+      math.min(upright.width, math.sqrt(chatImageMaxPixels * ratio).floor()),
+    );
+  }
   final image = srgbPixels(
-    upright.width * upright.height <= chatImageMaxPixels
-        ? upright
-        : narrow(upright, maxWidth),
+    maxWidth >= upright.width ? upright : narrow(upright, maxWidth),
   );
   final largest = encode(image);
   if (fits(largest)) return ChatImage(largest, mimeType);

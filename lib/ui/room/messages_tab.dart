@@ -487,7 +487,12 @@ class MessagesTabState extends State<MessagesTab> {
   Future<ChatImage?> _prepareImage(Uint8List bytes) async {
     final prepared = await compute(
       prepareChatImage,
-      ChatImageRequest(bytes, maxBytes: _imageMaxBytes),
+      ChatImageRequest(
+        bytes,
+        maxBytes: _imageMaxBytes,
+        // Rooms keep the desktop's size; a private chat carries larger ones.
+        maxSide: (widget.isRoom ?? false) ? 0 : privateChatImageMaxSide,
+      ),
     );
     if (prepared == null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
