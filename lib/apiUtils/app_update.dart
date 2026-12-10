@@ -194,7 +194,12 @@ Future<String> lastCheckSummary() async {
   final available = prefs.getString(_lastStateKey) == 'available'
       ? prefs.getString(_lastTitleKey) ?? ''
       : '';
-  return available.isEmpty ? installed : '$installed\nAvailable: $available';
+  final lines = [
+    'Source: channel RhizoLink Updates',
+    installed,
+    if (available.isNotEmpty) 'Available: $available',
+  ];
+  return lines.join('\n');
 }
 
 Future<UpdateCheck> _checkForUpdate(AuthToken token) async {

@@ -110,6 +110,8 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
             onChanged: _auto == null ? null : _setAuto,
           ),
           const SizedBox(height: 8),
+          const Text('Source: channel RhizoLink Updates'),
+          const SizedBox(height: 8),
           SelectableText('Installed: $installed'),
           if (update != null) ...[
             const SizedBox(height: 8),
