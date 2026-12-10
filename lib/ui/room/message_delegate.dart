@@ -795,8 +795,12 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
         final fname = info['fname'] as String? ?? widget.name;
 
         // Construct correct full path if it doesn't already end with the filename
+        // A complete file: the core gives its full path, whose name may
+        // differ from the one asked for ("name (1).ext" when a file of that
+        // name was already there). Joined to the name again, it led nowhere.
         var fullPath = dirPath;
         if (dirPath.isNotEmpty &&
+            !FileSystemEntity.isFileSync(dirPath) &&
             !dirPath.endsWith(fname) &&
             !dirPath.endsWith(widget.name)) {
           if (dirPath.endsWith('/') || dirPath.endsWith(r'\')) {
