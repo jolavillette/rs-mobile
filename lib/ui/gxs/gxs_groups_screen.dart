@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_changes.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/apiUtils/mobile_services.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
@@ -75,6 +76,32 @@ class _GxsGroupsScreenState extends State<GxsGroupsScreen> {
     }
   }
 
+  /// Pulled down: the friends online are asked for news, then the list is
+  /// read again; what they send comes with the events the list follows.
+  Future<void> _syncAndLoad() async {
+    final token =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (token != null) await requestGxsSync(token, [widget.kind]);
+    await _load();
+  }
+
+  /// "Sync all": the forums and the channels at once.
+  Future<void> _syncAll() async {
+    final token =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (token == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    await requestGxsSync(token, GxsContentKind.values);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'The friends online were asked for new forum and channel posts.',
+        ),
+      ),
+    );
+    await _load();
+  }
+
   Future<void> _turnOn() async {
     final auth = Provider.of<AccountCredentials>(context, listen: false);
     final locationId = auth.loggedinAccount?.locationId;
@@ -108,7 +135,7 @@ class _GxsGroupsScreenState extends State<GxsGroupsScreen> {
   Widget build(BuildContext context) {
     final body = _loading
         ? const Center(child: CircularProgressIndicator())
-        : RefreshIndicator(onRefresh: _load, child: _body(context));
+        : RefreshIndicator(onRefresh: _syncAndLoad, child: _body(context));
     if (widget.open != null) return body;
     return Scaffold(
       appBar: AppBar(title: Text(widget.kind.title)),
@@ -149,13 +176,29 @@ class _GxsGroupsScreenState extends State<GxsGroupsScreen> {
     if (_groups.isEmpty) {
       return _message(
         'No ${widget.kind.noun} yet. They come from the friends that serve '
-        'this phone: pull down to read the list again.',
+        'this phone: pull down to ask them again.',
       );
     }
     final subscribed = _groups.where((g) => g.subscribed).toList();
     final others = _groups.where((g) => !g.subscribed).toList();
     return ListView(
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              RsScale.s4,
+              RsScale.s2,
+              RsScale.s2,
+              0,
+            ),
+            child: TextButton.icon(
+              icon: const Icon(Icons.sync),
+              label: const Text('Sync all'),
+              onPressed: _syncAll,
+            ),
+          ),
+        ),
         _header('Subscribed'),
         if (subscribed.isEmpty)
           Padding(
