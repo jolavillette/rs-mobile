@@ -18,7 +18,6 @@ class AppUpdateScreen extends StatefulWidget {
 class _AppUpdateScreenState extends State<AppUpdateScreen> {
   UpdateCheck? _check;
   bool? _auto;
-  String? _error;
   bool _checking = false;
   bool _downloading = false;
   double? _progress;
@@ -42,15 +41,12 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     final token =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
     if (token == null) return;
-    setState(() {
-      _checking = true;
-      _error = null;
-    });
+    setState(() => _checking = true);
     try {
       final check = await checkForUpdate(token);
       if (mounted) setState(() => _check = check);
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      debugPrint('Updates: $e');
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -63,15 +59,14 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     if (!await ensureCanInstall()) {
       if (!mounted) return;
       setState(
-        () => _status = 'Allow this app to install apps in the page Android '
-            'opened, then come back and tap Install again.',
+        () => _status = 'Allow it to install apps, then tap Install again.',
       );
       return;
     }
     setState(() {
       _downloading = true;
       _progress = null;
-      _status = 'Downloading ${update.sizeText} through RetroShare…';
+      _status = null;
     });
     try {
       final path = await downloadUpdate(
@@ -81,14 +76,10 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           if (mounted) setState(() => _progress = fraction);
         },
       );
-      if (!mounted) return;
-      setState(
-        () => _status = 'Downloaded. Android installs it now: the app closes '
-            'when the new version replaces it.',
-      );
       await installUpdate(path);
     } catch (e) {
-      if (mounted) setState(() => _status = 'Not installed: $e');
+      debugPrint('Updates: $e');
+      if (mounted) setState(() => _status = 'Not installed.');
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -96,33 +87,10 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final check = _check;
-    final update = check?.update;
-    final installed = ownVersion.isEmpty ? 'a build made elsewhere' : ownVersion;
-
-    final String state;
-    final error = _error;
-    if (error != null) {
-      // The technical text stays behind Details.
-      state = error.contains('404')
-          ? 'This version cannot read channels.'
-          : 'Could not read the channel.';
-    } else if (check == null) {
-      state = 'Looking at the channel…';
-    } else {
-      switch (check.state) {
-        case UpdateState.unsupported:
-          state = 'This app does not update itself.';
-        case UpdateState.channelMissing:
-          state = 'The channel has not reached this phone yet: Channels '
-              'must be on, in Permissions.';
-        case UpdateState.upToDate:
-          state = 'Up to date.';
-        case UpdateState.available:
-          state = '${update!.title} is available (${update.sizeText}).';
-      }
-    }
+    final update =
+        check?.state == UpdateState.available ? check?.update : null;
+    final installed = ownVersion.isEmpty ? 'unknown' : ownVersion;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Updates')),
@@ -138,37 +106,24 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Automatic updates'),
-            subtitle: const Text('New versions come and install by themselves.'),
             value: _auto ?? false,
             onChanged: _auto == null ? null : _setAuto,
           ),
-          const SizedBox(height: 16),
-          Text('Installed', style: text.titleSmall),
-          const SizedBox(height: 4),
-          SelectableText(installed),
-          const SizedBox(height: 16),
-          Text('Channel RhizoLink Updates', style: text.titleSmall),
-          const SizedBox(height: 4),
-          Text(state),
-          if (error != null)
-            Theme(
-              data: Theme.of(context)
-                  .copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text('Details', style: text.bodySmall),
-                children: [SelectableText(error, style: text.bodySmall)],
+          const SizedBox(height: 8),
+          SelectableText('Installed: $installed'),
+          if (update != null) ...[
+            const SizedBox(height: 8),
+            SelectableText('Available: ${update.version}'),
+            const SizedBox(height: 12),
+            if (_downloading)
+              LinearProgressIndicator(value: _progress)
+            else
+              FilledButton.icon(
+                icon: const Icon(Icons.system_update),
+                label: const Text('Install'),
+                onPressed: () => _install(update),
               ),
-            ),
-          const SizedBox(height: 16),
-          if (_downloading)
-            LinearProgressIndicator(value: _progress)
-          else if (update != null && check?.state == UpdateState.available)
-            FilledButton.icon(
-              icon: const Icon(Icons.system_update),
-              label: const Text('Install'),
-              onPressed: () => _install(update),
-            ),
+          ],
           if (_status != null) ...[
             const SizedBox(height: 12),
             Text(_status!),
@@ -178,11 +133,6 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
             icon: const Icon(Icons.refresh),
             label: const Text('Check now'),
             onPressed: _checking || _downloading ? null : _refresh,
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Android installs only an APK signed like this app.',
-            style: text.bodySmall,
           ),
         ],
       ),
