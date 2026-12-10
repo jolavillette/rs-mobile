@@ -5,15 +5,11 @@ import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/app_update.dart';
 import 'package:retroshare/provider/auth.dart';
 
-/// The updates of the app, from the channel RhizoLink Updates: the version
-/// installed, the newest one posted, and the button that downloads it
-/// through RetroShare and hands it to Android's installer.
+/// Preferences > About > Updates: the switch of the automatic updates, the
+/// installed version and the newest one of the channel RhizoLink Updates,
+/// Update (after a confirmation: the app closes for it) and Refresh.
 class AppUpdateScreen extends StatefulWidget {
-  const AppUpdateScreen({this.installNow = false, super.key});
-
-  /// Opened from the notification of a downloaded update: the user's tap is
-  /// the go, the newest version is installed at once.
-  final bool installNow;
+  const AppUpdateScreen({super.key});
 
   @override
   State<AppUpdateScreen> createState() => _AppUpdateScreenState();
@@ -23,10 +19,9 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
   UpdateCheck? _check;
   bool? _auto;
   bool _checking = false;
-  bool _downloading = false;
+  bool _installing = false;
   double? _progress;
   String? _status;
-  bool _installAsked = false;
 
   @override
   void initState() {
@@ -46,42 +41,58 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     final token =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
     if (token == null) return;
-    setState(() => _checking = true);
+    setState(() {
+      _checking = true;
+      _status = null;
+    });
     try {
       final check = await checkForUpdate(token);
       if (mounted) setState(() => _check = check);
-      final update = check.update;
-      if (widget.installNow &&
-          !_installAsked &&
-          check.state == UpdateState.available &&
-          update != null) {
-        _installAsked = true;
-        unawaited(_install(update));
-      }
     } catch (e) {
       debugPrint('Updates: $e');
+      if (mounted) setState(() => _check = null);
     } finally {
       if (mounted) setState(() => _checking = false);
     }
   }
 
-  Future<void> _install(AppUpdate update) async {
+  Future<void> _update(AppUpdate update) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Install ${update.version}?'),
+        content: const Text('RhizoLink closes for the update.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Install'),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+
     final token =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
     if (token == null) return;
     if (!await ensureCanInstall()) {
       if (!mounted) return;
       setState(
-        () => _status = 'Allow it to install apps, then tap Install again.',
+        () => _status = 'Allow it to install apps, then tap Update again.',
       );
       return;
     }
     setState(() {
-      _downloading = true;
+      _installing = true;
       _progress = null;
       _status = null;
     });
     try {
+      // Already there when the automatic updates downloaded it.
       final path = await downloadUpdate(
         token,
         update,
@@ -94,7 +105,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       debugPrint('Updates: $e');
       if (mounted) setState(() => _status = 'Not installed.');
     } finally {
-      if (mounted) setState(() => _downloading = false);
+      if (mounted) setState(() => _installing = false);
     }
   }
 
@@ -104,6 +115,11 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     final update =
         check?.state == UpdateState.available ? check?.update : null;
     final installed = ownVersion.isEmpty ? 'unknown' : ownVersion;
+    final latest = check == null || check.latest.isEmpty
+        ? (_checking ? '…' : 'unknown')
+        : check.latest == ownVersion
+            ? 'same as installed'
+            : check.latest;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Updates')),
@@ -126,29 +142,32 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           const Text('Source: channel RhizoLink Updates'),
           const SizedBox(height: 8),
           SelectableText('Installed: $installed'),
-          if (update != null) ...[
-            const SizedBox(height: 8),
-            SelectableText('Available: ${update.version}'),
-            const SizedBox(height: 12),
-            if (_downloading)
-              LinearProgressIndicator(value: _progress)
-            else
-              FilledButton.icon(
-                icon: const Icon(Icons.system_update),
-                label: const Text('Install'),
-                onPressed: () => _install(update),
-              ),
+          const SizedBox(height: 8),
+          SelectableText('Latest: $latest'),
+          const SizedBox(height: 16),
+          if (_installing) ...[
+            LinearProgressIndicator(value: _progress),
+            const SizedBox(height: 16),
           ],
+          Row(
+            children: [
+              FilledButton(
+                onPressed: update == null || _installing || _checking
+                    ? null
+                    : () => _update(update),
+                child: const Text('Update'),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton(
+                onPressed: _checking || _installing ? null : _refresh,
+                child: const Text('Refresh'),
+              ),
+            ],
+          ),
           if (_status != null) ...[
             const SizedBox(height: 12),
             Text(_status!),
           ],
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.refresh),
-            label: const Text('Check now'),
-            onPressed: _checking || _downloading ? null : _refresh,
-          ),
         ],
       ),
     );
