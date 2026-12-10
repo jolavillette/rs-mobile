@@ -54,6 +54,7 @@ const Set<int> _failed = {0};
 const int _subscribed = 0x04;
 
 const _attemptedKey = 'app_update_attempted_post';
+const _askedKey = 'app_update_asked_permission_post';
 
 /// The Android notification channel of the updates; AppUpdate.kt uses it too
 /// for the notification that follows an update.
@@ -457,15 +458,20 @@ class AppUpdateWatch {
       if (result.state != UpdateState.available || update == null) return;
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getString(_attemptedKey) == update.postId) return;
-      await prefs.setString(_attemptedKey, update.postId);
       final app = await InstalledApp.read();
       if (app == null || !app.canInstall) {
-        await _notify(
-          'Update available',
-          '${update.title}. Tap to allow the app to install it.',
-        );
+        // Not marked as tried: once the user allows it, the next look
+        // installs it. Said once per APK.
+        if (prefs.getString(_askedKey) != update.postId) {
+          await prefs.setString(_askedKey, update.postId);
+          await _notify(
+            '${update.version} available',
+            'Android must allow this app to install apps: tap, then Install.',
+          );
+        }
         return;
       }
+      await prefs.setString(_attemptedKey, update.postId);
       final path = await downloadUpdate(token, update);
       await installUpdate(path);
     } catch (e) {
