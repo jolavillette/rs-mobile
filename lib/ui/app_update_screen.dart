@@ -102,23 +102,25 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     final installed = ownVersion.isEmpty ? 'a build made elsewhere' : ownVersion;
 
     final String state;
-    if (_error != null) {
-      state = 'Could not look at the channel: $_error';
+    final error = _error;
+    if (error != null) {
+      // The technical text stays behind Details.
+      state = error.contains('404')
+          ? 'This version cannot read channels.'
+          : 'Could not read the channel.';
     } else if (check == null) {
       state = 'Looking at the channel…';
     } else {
       switch (check.state) {
         case UpdateState.unsupported:
-          state = 'This app does not update itself from a channel.';
+          state = 'This app does not update itself.';
         case UpdateState.channelMissing:
-          state = 'The channel RhizoLink Updates has not reached this phone '
-              'yet. It comes from your friends once Channels is on, in '
-              'Preferences, Permissions.';
+          state = 'The channel has not reached this phone yet: Channels '
+              'must be on, in Permissions.';
         case UpdateState.upToDate:
-          state = 'This is the newest version posted in the channel.';
+          state = 'Up to date.';
         case UpdateState.available:
-          state = 'A newer version is posted: ${update!.title}, '
-              '${update.sizeText}.';
+          state = '${update!.title} is available (${update.sizeText}).';
       }
     }
 
@@ -136,12 +138,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Automatic updates'),
-            subtitle: const Text(
-              'Off by default. On, the app looks at the channel at start and '
-              'every six hours, downloads a newer version by itself (on '
-              'Wi-Fi or mobile data) and installs it, with a confirmation '
-              'when Android asks for one.',
-            ),
+            subtitle: const Text('New versions come and install by themselves.'),
             value: _auto ?? false,
             onChanged: _auto == null ? null : _setAuto,
           ),
@@ -153,6 +150,16 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           Text('Channel RhizoLink Updates', style: text.titleSmall),
           const SizedBox(height: 4),
           Text(state),
+          if (error != null)
+            Theme(
+              data: Theme.of(context)
+                  .copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text('Details', style: text.bodySmall),
+                children: [SelectableText(error, style: text.bodySmall)],
+              ),
+            ),
           const SizedBox(height: 16),
           if (_downloading)
             LinearProgressIndicator(value: _progress)
@@ -174,10 +181,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            'The download goes through RetroShare, on Wi-Fi or mobile data. '
-            'Android installs the APK only if it is signed with the same key '
-            'as this app, and asks you to confirm, unless it lets the app '
-            'update itself.',
+            'Android installs only an APK signed like this app.',
             style: text.bodySmall,
           ),
         ],
