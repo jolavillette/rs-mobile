@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
@@ -47,13 +49,18 @@ object AppUpdate {
                         result.error("NO_PATH", "no APK path", null)
                         return@setMethodCallHandler
                     }
-                    try {
-                        install(context, File(path))
-                        result.success(null)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "install failed", e)
-                        result.error("INSTALL_FAILED", e.message, null)
-                    }
+                    // Copying the APK into the installer session takes some 30
+                    // seconds: on the main thread it froze the whole screen.
+                    val main = Handler(Looper.getMainLooper())
+                    Thread {
+                        try {
+                            install(context, File(path))
+                            main.post { result.success(null) }
+                        } catch (e: Exception) {
+                            Log.e(TAG, "install failed", e)
+                            main.post { result.error("INSTALL_FAILED", e.message, null) }
+                        }
+                    }.start()
                 }
                 else -> result.notImplemented()
             }
