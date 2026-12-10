@@ -12,7 +12,8 @@ class AppearanceScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Appearance')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        // Down to above the system navigation bar.
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
           Text('Theme', style: text.titleSmall),
           const SizedBox(height: 8),
