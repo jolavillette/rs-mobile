@@ -175,7 +175,10 @@ class RouteGenerator {
       case '/about':
         return MaterialPageRoute(builder: (_) => const AboutRetroShareScreen());
       case '/app_update':
-        return MaterialPageRoute(builder: (_) => const AppUpdateScreen());
+        return MaterialPageRoute(
+          builder: (_) =>
+              AppUpdateScreen(installNow: settings.arguments == true),
+        );
       case '/appearance':
         return MaterialPageRoute(builder: (_) => const AppearanceScreen());
       case '/web_help':

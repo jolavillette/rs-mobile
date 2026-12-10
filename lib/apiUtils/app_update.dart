@@ -410,7 +410,8 @@ Future<void> setAutoUpdates(bool on) async {
 
 /// With the automatic updates on: looks at the channel a minute after login,
 /// at each new post of the channel and every hour while the app runs,
-/// downloads a newer APK and hands it to
+/// downloads a newer APK and, once the user taps the notification that
+/// says so, hands it to
 /// Android's installer, once per APK. Android installs it without a word
 /// when it lets the app update itself; otherwise AppUpdate.kt shows a
 /// notification that opens its confirmation.
@@ -472,8 +473,13 @@ class AppUpdateWatch {
         return;
       }
       await prefs.setString(_attemptedKey, update.postId);
-      final path = await downloadUpdate(token, update);
-      await installUpdate(path);
+      await downloadUpdate(token, update);
+      // Installing closes the app: the user says when.
+      await _notify(
+        '${update.version} ready',
+        'Downloaded. Tap to install it now: the app closes for the update.',
+        payload: '/app_update_install',
+      );
     } catch (e) {
       debugPrint('App update: automatic update failed: $e');
     } finally {
@@ -481,7 +487,11 @@ class AppUpdateWatch {
     }
   }
 
-  static Future<void> _notify(String title, String body) =>
+  static Future<void> _notify(
+    String title,
+    String body, {
+    String payload = '/app_update',
+  }) =>
       flutterLocalNotificationsPlugin.show(
         id: _notificationId,
         title: title,
@@ -493,6 +503,6 @@ class AppUpdateWatch {
             channelDescription: 'New versions of the app',
           ),
         ),
-        payload: '/app_update',
+        payload: payload,
       );
 }
