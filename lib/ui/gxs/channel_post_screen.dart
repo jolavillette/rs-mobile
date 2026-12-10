@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/ui/gxs/gxs_body.dart';
@@ -41,6 +42,19 @@ class _ChannelPostScreenState extends State<ChannelPostScreen> {
     }
   }
 
+  void _copyLink(bool asText) {
+    final token =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (token == null) return;
+    copyGxsLink(
+      GxsContent(GxsContentKind.channels, token),
+      widget.groupId,
+      postId: widget.post.meta.id,
+      postTitle: widget.post.meta.title,
+      asText: asText,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
@@ -50,6 +64,17 @@ class _ChannelPostScreenState extends State<ChannelPostScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(title),
+          actions: [
+            PopupMenuButton<bool>(
+              tooltip: 'Copy link',
+              icon: const Icon(Icons.link),
+              onSelected: _copyLink,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: false, child: Text('Copy link')),
+                PopupMenuItem(value: true, child: Text('Copy link as text')),
+              ],
+            ),
+          ],
           bottom: TabBar(
             tabs: [
               const Tab(text: 'Text'),
