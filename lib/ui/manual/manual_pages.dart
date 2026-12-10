@@ -204,6 +204,11 @@ a channel down asks the friends online for news at once; RetroShare does it
 for a whole service, so one forum pulled down asks about every forum you
 follow. **Sync all**, above the lists, asks for the forums and the channels
 together.
+
+**Auto download...**, in the menu of a subscribed channel, downloads the
+files of its new posts by themselves. Preferences, Forums and channels sets
+the largest file downloaded this way (200 MB at first) and whether the
+files wait for Wi-Fi (on at first).
 ''',
   'homes': '''
 # Bases
@@ -261,7 +266,8 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
   relays the tunnels and searches of other nodes.
 - **Chats**: see [Chat settings](chat-settings.md).
 - **Forums and channels**: **Notify new posts**, a notification for each
-  new post of the forums and channels you follow, also in the background.
+  new post of the forums and channels you follow, also in the background;
+  the limits of the channels' auto download.
 - **Appearance**: the theme, light, dark or the one of the device.
 - **Permissions**: the services of the node, see
   [Permissions](permissions.md).
