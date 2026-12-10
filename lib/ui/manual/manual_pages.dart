@@ -370,11 +370,12 @@ phone wakes up anyway, never by waking it.
 # Updates
 
 New versions of the app are posted in the channel **RhizoLink Updates**,
-which the app follows by itself. **Install**, in Preferences, About,
-Updates, downloads the newest one through RhizoLink, on Wi-Fi or mobile
-data, then hands it to Android. With **Automatic updates** on, the app
-downloads a new version by itself and a notification asks you: it installs
-it only when you tap it, since the app closes for the update.
+which the app follows by itself. Preferences, About, **Updates** shows the
+installed version and the latest one; **Update** installs the latest after
+you confirm (the app closes for it), **Refresh** looks at the channel
+again. With **Automatic updates** on, the app downloads a new version by
+itself, on Wi-Fi or mobile data, and a notification says so; it is
+installed only by Update.
 
 - The first time, Android asks you to allow the app to install apps.
 - Android installs the new version only if it is signed with the same key

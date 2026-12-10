@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
-import 'package:retroshare/apiUtils/app_update.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 
@@ -30,8 +29,6 @@ class _AboutRetroShareScreenState extends State<AboutRetroShareScreen> {
   /// (name, version) rows, in display order.
   List<(String, String)> _versions = [];
 
-  /// The state of the updates, as the last look at the channel found it.
-  Future<String> _updateSummary = lastCheckSummary();
   List<(String, String)>? _libraries;
 
   @override
@@ -135,18 +132,8 @@ class _AboutRetroShareScreenState extends State<AboutRetroShareScreen> {
                   ListTile(
                     leading: const Icon(Icons.system_update),
                     title: const Text('Updates'),
-                    subtitle: FutureBuilder<String>(
-                      future: _updateSummary,
-                      builder: (context, summary) =>
-                          Text(summary.data ?? ''),
-                    ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () async {
-                      await Navigator.pushNamed(context, '/app_update');
-                      if (mounted) {
-                        setState(() => _updateSummary = lastCheckSummary());
-                      }
-                    },
+                    onTap: () => Navigator.pushNamed(context, '/app_update'),
                   ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
