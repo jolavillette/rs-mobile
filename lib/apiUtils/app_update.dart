@@ -232,6 +232,8 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
           .compareTo(_int((a['mMeta'] as Map?)?['mPublishTs']) ?? 0),
     );
 
+  // The APKs of this app, newest post first.
+  final mine = <(Map, Map, String)>[];
   for (final post in posts) {
     final header = _header('${post['mMsg'] ?? ''}');
     if (header['platform'] != 'android' ||
@@ -243,33 +245,55 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
       for (final f in (post['mFiles'] as List?) ?? const [])
         if (f is Map && '${f['mName']}'.endsWith('.apk')) f,
     ].firstOrNull;
-    if (file == null) continue;
-
-    // The newest APK of this app decides: the same version as installed,
-    // or one older than the installed APK, means no update.
-    final postMeta = post['mMeta'] as Map? ?? const {};
-    final publishTs = _int(postMeta['mPublishTs']) ?? 0;
     final version = header['version'] ?? '';
-    if (version.isEmpty ||
-        version == ownVersion ||
-        publishTs <= app.lastUpdateTime) {
-      return UpdateCheck(UpdateState.upToDate, null, version);
-    }
-    return UpdateCheck(
-      UpdateState.available,
-      AppUpdate(
-        postId: '${postMeta['mMsgId']}',
-        title: '${postMeta['mMsgName'] ?? version}',
-        version: version,
-        fileName: '${file['mName']}',
-        hash: '${file['mHash']}',
-        size: _int(file['mSize']) ?? 0,
-        publishTs: publishTs,
-      ),
-      version,
-    );
+    if (file == null || version.isEmpty) continue;
+    mine.add((post, file, version));
   }
-  return UpdateCheck(UpdateState.upToDate);
+  if (mine.isEmpty) return UpdateCheck(UpdateState.upToDate);
+
+  // The newest one is an update unless it is this very version. When this
+  // version is in the channel, what was posted after it is newer, whenever
+  // this phone installed it; when it is not (an APK from elsewhere), the
+  // app's commit count, then the library's, decide.
+  final (post, file, version) = mine.first;
+  final bool newer;
+  if (version == ownVersion) {
+    newer = false;
+  } else if (mine.any((m) => m.$3 == ownVersion)) {
+    newer = true;
+  } else {
+    newer = _countsAbove(version, ownVersion);
+  }
+  if (!newer) return UpdateCheck(UpdateState.upToDate, null, version);
+
+  final postMeta = post['mMeta'] as Map? ?? const {};
+  return UpdateCheck(
+    UpdateState.available,
+    AppUpdate(
+      postId: '${postMeta['mMsgId']}',
+      title: '${postMeta['mMsgName'] ?? version}',
+      version: version,
+      fileName: '${file['mName']}',
+      hash: '${file['mHash']}',
+      size: _int(file['mSize']) ?? 0,
+      publishTs: _int(postMeta['mPublishTs']) ?? 0,
+    ),
+    version,
+  );
+}
+
+/// Whether version [a] ("<app commits>-g<commit> lib <lib commits>-g<commit>")
+/// counts more commits than [b]: the app's first, then the library's. An
+/// unreadable version is not newer.
+bool _countsAbove(String a, String b) {
+  final pattern = RegExp(r'^(\d+)-g\w+ lib (\d+)-g\w+$');
+  final ma = pattern.firstMatch(a);
+  final mb = pattern.firstMatch(b);
+  if (ma == null) return false;
+  if (mb == null) return true;
+  final appA = int.parse(ma.group(1)!), appB = int.parse(mb.group(1)!);
+  if (appA != appB) return appA > appB;
+  return int.parse(ma.group(2)!) > int.parse(mb.group(2)!);
 }
 
 /// Download progress: null until the core knows the file, then 0 to 1.
