@@ -86,10 +86,12 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       );
       return;
     }
+    // The user sees at once that Update was taken: handing the APK to
+    // Android's installer alone takes some 30 seconds.
     setState(() {
       _installing = true;
       _progress = null;
-      _status = null;
+      _status = 'Downloading…';
     });
     try {
       // Already there when the automatic updates downloaded it.
@@ -100,6 +102,12 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           if (mounted) setState(() => _progress = fraction);
         },
       );
+      if (mounted) {
+        setState(() {
+          _progress = null;
+          _status = 'Installing… RhizoLink closes in a moment.';
+        });
+      }
       await installUpdate(path);
     } catch (e) {
       debugPrint('Updates: $e');
