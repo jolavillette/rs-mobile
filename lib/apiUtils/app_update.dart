@@ -331,7 +331,11 @@ Future<Map?> _fileDetails(AuthToken token, String hash) async {
 /// path of a complete one.
 String _fullPath(Map info, String name) {
   final path = info['path'] is String ? info['path'] as String : '';
-  if (path.isEmpty || path.endsWith(name)) return path;
+  // A complete file has its full path, whose name may differ from the one
+  // asked for ("name (1).ext" when a file of that name was there).
+  if (path.isEmpty || path.endsWith(name) || FileSystemEntity.isFileSync(path)) {
+    return path;
+  }
   return path.endsWith('/') ? '$path$name' : '$path/$name';
 }
 
