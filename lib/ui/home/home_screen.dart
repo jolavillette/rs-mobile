@@ -32,6 +32,23 @@ class HomeScreen extends StatefulWidget {
 
   @override
   HomeScreenState createState() => HomeScreenState();
+
+  // The home screens alive, the route of the last one, and the tab asked
+  // from outside them.
+  static int _shown = 0;
+  static Route<dynamic>? _route;
+  static final ValueNotifier<int?> _tabRequest = ValueNotifier<int?>(null);
+
+  /// Whether the user is logged in: a home screen is in the navigation.
+  static bool get isShown => _shown > 0;
+
+  /// Whether [route] holds the home screen. The sign-in page can stay under
+  /// it: going back to the first route would leave the home screen.
+  static bool isHomeRoute(Route<dynamic> route) => route == _route;
+
+  /// Shows the Chat tab from outside the home screen: a tapped chat
+  /// notification, which then opens the chat itself above it.
+  static void showChatTab() => _tabRequest.value = HomeScreenState._chatTab;
 }
 
 class HomeScreenState extends State<HomeScreen> {
@@ -79,6 +96,13 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    HomeScreen._shown++;
+    HomeScreen._tabRequest.addListener(_onTabRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _ownRoute = ModalRoute.of(context);
+      HomeScreen._route = _ownRoute;
+    });
     _isInit = true;
     _restoreTab();
 
@@ -121,6 +145,15 @@ class HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       debugPrint('Cannot read the last tab: $e');
     }
+  }
+
+  Route<dynamic>? _ownRoute;
+
+  void _onTabRequest() {
+    final tab = HomeScreen._tabRequest.value;
+    if (tab == null || !mounted) return;
+    HomeScreen._tabRequest.value = null;
+    _selectTab(tab);
   }
 
   void _selectTab(int tab) {
@@ -255,6 +288,9 @@ class HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       // Providers might be already disposed during logout/shutdown
     }
+    HomeScreen._tabRequest.removeListener(_onTabRequest);
+    HomeScreen._shown--;
+    if (HomeScreen._route == _ownRoute) HomeScreen._route = null;
     super.dispose();
   }
 
