@@ -205,6 +205,9 @@ for a whole service, so one forum pulled down asks about every forum you
 follow. **Sync all**, above the lists, asks for the forums and the channels
 together.
 
+**Unsubscribe**: in the menu (⋮) of a forum or a channel, or by a long
+press on it in the list.
+
 **Auto download...**, in the menu of a subscribed channel, downloads the
 files of its new posts by themselves. Preferences, Forums and channels sets
 the largest file downloaded this way (200 MB at first) and whether the
