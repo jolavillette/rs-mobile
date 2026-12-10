@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:retroshare/apiUtils/app_update.dart';
+import 'package:retroshare/apiUtils/channel_auto_download.dart';
 import 'package:retroshare/apiUtils/dht_switch.dart';
 import 'package:retroshare/apiUtils/mobile_link.dart';
 import 'package:retroshare/apiUtils/mobile_services.dart';
@@ -132,6 +133,7 @@ class AccountCredentials with ChangeNotifier {
         await applyPostNotifications(token, account.locationId);
         await applyAllRoomLines(token, account.locationId);
         AppUpdateWatch.start(token);
+        ChannelAutoDownload.start(token, account.locationId);
         return true;
       }
 
@@ -149,6 +151,7 @@ class AccountCredentials with ChangeNotifier {
           await applyPostNotifications(token, account.locationId);
           await applyAllRoomLines(token, account.locationId);
           AppUpdateWatch.start(token);
+          ChannelAutoDownload.start(token, account.locationId);
           return true;
         }
       } catch (error) {
@@ -355,6 +358,7 @@ class AccountCredentials with ChangeNotifier {
         await applyPostNotifications(_authToken!, locationId);
         await applyAllRoomLines(_authToken!, locationId);
         AppUpdateWatch.start(_authToken!);
+        ChannelAutoDownload.start(_authToken!, locationId);
       }
       await fetchAuthAccountList();
 

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:retroshare/apiUtils/post_notifications.dart';
+import 'package:retroshare/ui/channel_auto_download_card.dart';
 
 /// Preferences > Forums and channels: whether their new posts give a
-/// notification at once, also while the app is in the background.
+/// notification at once, also while the app is in the background, and the
+/// limits of the channels' auto download.
 class ForumsChannelsSettingsScreen extends StatelessWidget {
   const ForumsChannelsSettingsScreen({super.key});
 
@@ -18,7 +20,11 @@ class ForumsChannelsSettingsScreen extends StatelessWidget {
           16,
           16 + MediaQuery.viewPaddingOf(context).bottom,
         ),
-        children: const [PostNotificationsCard()],
+        children: const [
+          PostNotificationsCard(),
+          SizedBox(height: 10),
+          ChannelAutoDownloadCard(),
+        ],
       ),
     );
   }
