@@ -135,6 +135,11 @@
             </intent-filter>
         </receiver>
    
+        <!-- Bound by RetroShareServiceAndroid so that Android does not freeze
+             the interface's process, which shows the notifications. -->
+        <service
+            android:name=".UiProcessAnchor"
+            android:exported="false" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
