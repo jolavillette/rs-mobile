@@ -153,7 +153,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.info_rounded,
                       iconBgColor: Colors.grey,
                       title: 'About',
-                      subtitle: 'Versions, libraries, updates',
+                      subtitle: 'Versions and libraries',
                       onTap: () {
                         Navigator.pushNamed(context, '/about');
                       },
