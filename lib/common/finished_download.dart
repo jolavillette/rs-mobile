@@ -40,35 +40,3 @@ Future<void> shareDownloadedFile(String? path) async {
   if (path == null || !File(path).existsSync()) return;
   await SharePlus.instance.share(ShareParams(files: [XFile(path)]));
 }
-
-/// Deletes the finished downloads of [name] and [size] bytes, in every
-/// downloads folder, also as "name (n).ext"; returns how many.
-Future<int> deleteFinishedDownloads(
-  AuthToken? token,
-  String name,
-  int size,
-) async {
-  final folders = await readDownloadFolders(token);
-  if (folders == null || name.isEmpty) return 0;
-  final dot = name.lastIndexOf('.');
-  final base = dot > 0 ? name.substring(0, dot) : name;
-  final ext = dot > 0 ? name.substring(dot) : '';
-  var deleted = 0;
-  for (final dir in folders.all) {
-    for (final candidate in [
-      name,
-      for (var n = 1; n <= 5; n++) '$base ($n)$ext',
-    ]) {
-      final file = File('$dir/$candidate');
-      try {
-        if (file.existsSync() && file.lengthSync() == size) {
-          file.deleteSync();
-          deleted++;
-        }
-      } on FileSystemException {
-        continue;
-      }
-    }
-  }
-  return deleted;
-}
