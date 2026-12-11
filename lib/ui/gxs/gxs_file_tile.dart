@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/common/finished_download.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
-import 'package:share_plus/share_plus.dart';
 
 enum _FileState { unknown, absent, downloading, complete }
 
@@ -102,56 +102,20 @@ class _GxsFileTileState extends State<GxsFileTile> {
     }
   }
 
-  /// The core's downloads directory, asked once.
-  static String? _downloadDirectory;
-
-  /// The core forgets a finished transfer after a while: the file then is
-  /// only in its downloads directory, under its name or "name (n).ext" when
-  /// that name was taken. Found there with the right size, it is complete;
-  /// without this, the page offered to download it again and could not open
-  /// it.
+  /// Not known to the core: maybe a finished download it forgot.
   Future<void> _absentOrFinished() async {
-    final token = _token;
-    if (token != null && _downloadDirectory == null) {
-      try {
-        final response = await rsApiCall(
-          '/rsFiles/getDownloadDirectory',
-          authToken: token,
-        );
-        final dir = response['retval'];
-        if (dir is String && dir.isNotEmpty) _downloadDirectory = dir;
-      } catch (error) {
-        debugPrint('Downloads directory: $error');
-      }
+    final path =
+        await findFinishedDownload(_token, widget.file.name, widget.file.size);
+    if (!mounted) return;
+    if (path != null) {
+      _path = path;
+      _show(_FileState.complete);
+    } else {
+      _show(_FileState.absent);
     }
-    final dir = _downloadDirectory;
-    if (dir != null) {
-      final name = widget.file.name;
-      final dot = name.lastIndexOf('.');
-      final base = dot > 0 ? name.substring(0, dot) : name;
-      final ext = dot > 0 ? name.substring(dot) : '';
-      for (final candidate in [
-        name,
-        for (var n = 1; n <= 5; n++) '$base ($n)$ext',
-      ]) {
-        final file = File(dir.endsWith('/') ? '$dir$candidate' : '$dir/$candidate');
-        if (file.existsSync() && file.lengthSync() == widget.file.size) {
-          _path = file.path;
-          if (mounted) _show(_FileState.complete);
-          return;
-        }
-      }
-    }
-    if (mounted) _show(_FileState.absent);
   }
 
-  /// A finished file can be shared or saved elsewhere (Files, Drive...):
-  /// it sits in the app's own storage, which nothing else can see.
-  Future<void> _shareFile() async {
-    final path = _path;
-    if (path == null || !File(path).existsSync()) return;
-    await SharePlus.instance.share(ShareParams(files: [XFile(path)]));
-  }
+  Future<void> _shareFile() => shareDownloadedFile(_path);
 
   /// The file's place on the phone: the core gives its directory, or its
   /// full path.
