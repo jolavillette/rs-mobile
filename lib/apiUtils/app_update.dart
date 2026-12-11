@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:retroshare/apiUtils/download_folder.dart';
 import 'package:retroshare/apiUtils/gxs_changes.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/apiUtils/gxs_sync.dart';
+import 'package:retroshare/common/finished_download.dart';
 import 'package:retroshare/common/notifications.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -250,6 +252,7 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
     mine.add((post, file, version));
   }
   if (mine.isEmpty) return UpdateCheck(UpdateState.upToDate);
+  await _deleteInstalledApks(token, mine);
 
   // The newest one is an update unless it is this very version. When this
   // version is in the channel, what was posted after it is newer, whenever
@@ -280,6 +283,36 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
     ),
     version,
   );
+}
+
+/// The APKs of this version and of older ones, downloaded for an update,
+/// are of no use once it is installed (Android refuses to go back): deleted
+/// from the downloads folders, by the name and size of the channel's file.
+/// [mine] is newest first; what was posted with this version and before it
+/// goes, or, when this version is not in the channel, what counts fewer
+/// commits.
+Future<void> _deleteInstalledApks(
+  AuthToken token,
+  List<(Map, Map, String)> mine,
+) async {
+  final own = mine.indexWhere((m) => m.$3 == ownVersion);
+  var deleted = 0;
+  for (var i = 0; i < mine.length; i++) {
+    final (_, file, version) = mine[i];
+    final old = own >= 0
+        ? i >= own
+        : version != ownVersion && !_countsAbove(version, ownVersion);
+    if (!old) continue;
+    deleted += await deleteFinishedDownloads(
+      token,
+      '${file['mName']}',
+      _int(file['mSize']) ?? -1,
+    );
+  }
+  if (deleted > 0) {
+    debugPrint('App update: $deleted installed or older APKs deleted');
+    await downloadsChanged(token);
+  }
 }
 
 /// Whether version [a] ("<app commits>-g<commit> lib <lib commits>-g<commit>")
@@ -435,8 +468,19 @@ class AppUpdateWatch {
     });
     if (_timer != null) return;
     _timer = Timer.periodic(const Duration(hours: 1), (_) => checkNow());
-    // Once the login has settled.
-    Timer(const Duration(minutes: 1), checkNow);
+    // Once the login has settled. With the automatic updates off, a look at
+    // the channel all the same, which deletes the APKs already installed.
+    Timer(const Duration(minutes: 1), () async {
+      if (await autoUpdatesOn()) {
+        await checkNow();
+      } else if (_token != null) {
+        try {
+          await checkForUpdate(_token!);
+        } catch (e) {
+          debugPrint('App update: cleanup failed: $e');
+        }
+      }
+    });
   }
 
   /// This app's id, read once the platform answered; null before.
