@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/apiUtils/gxs_sync.dart';
+import 'package:retroshare/common/rs_link.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/identity.dart';
@@ -93,42 +95,55 @@ void _say(String message) => unawaited(Fluttertoast.showToast(msg: message));
 
 /// The kinds of RetroShare links of the desktop (RetroShareLink.cpp) that
 /// open a page here: forum, channel, identity, chat room and person; file
-/// and extra are drawn as attachments, certificate adds a friend.
+/// and extra are drawn as attachments, certificate adds a friend. The other
+/// kinds say why they do not open (RsLink.notInApp).
 Future<void> _openRetroShareLink(BuildContext context, String url) async {
-  final uri = Uri.tryParse(url);
-  final kind = uri?.host.toLowerCase() ?? '';
-  final query = uri?.queryParameters ?? const <String, String>{};
-  switch (kind) {
+  final link = RsLink.parse(url);
+  if (link == null) return;
+  switch (link.kind) {
     case 'forum':
       return _openGxsGroup(
         context,
         GxsContentKind.forums,
-        query['id'],
-        query['msgid'],
+        link['id'],
+        link['msgid'],
       );
     case 'channel':
       return _openGxsGroup(
         context,
         GxsContentKind.channels,
-        query['id'],
-        query['msgid'],
+        link['id'],
+        link['msgid'],
       );
     case 'identity':
       return openIdentityProfile(
         context,
-        query['gxsid'],
-        groupData: query['groupdata'],
+        link['gxsid'],
+        groupData: link['groupdata'],
       );
     case 'chat_room':
-      return _openRoom(context, query['id'], query['name']);
+      return _openRoom(context, link['id'], link['name']);
     case 'person':
-      return _openPerson(context, query['hash'], query['name']);
+      return _openPerson(context, link['hash'], link['name']);
   }
-  _say(
-    kind.isEmpty
-        ? 'The app cannot open this RetroShare link yet.'
-        : 'The app cannot open "$kind" links yet.',
-  );
+  _say(link.notInApp ?? 'The app cannot open this link yet.');
+}
+
+/// Asks the friends online for news of [kind], then looks again every 2 s,
+/// up to 30 s, until [look] finds what a link names.
+Future<T?> _askFriendsAndWait<T>(
+  AuthToken token,
+  GxsContentKind kind,
+  Future<T?> Function() look,
+) async {
+  _say('Asking your friends for it...');
+  await requestGxsSync(token, [kind]);
+  for (var i = 0; i < 15; i++) {
+    await Future<void>.delayed(const Duration(seconds: 2));
+    final found = await look();
+    if (found != null) return found;
+  }
+  return null;
 }
 
 AuthToken? _token(BuildContext context) =>
@@ -150,32 +165,63 @@ Future<void> _openGxsGroup(
   }
   final content = GxsContent(kind, token);
   try {
-    final info = await content.groupInfo(groupId);
+    var info = await content.groupInfo(groupId);
     if (!context.mounted) return;
     if (info == null) {
-      final on = await content.serviceOn();
-      _say(
-        on
-            ? 'This ${kind.noun} is not on this phone yet.'
-            : '${kind.title} are off on this phone: turn them on in '
-                'Permissions to open this link.',
+      if (!await content.serviceOn()) {
+        _say(
+          '${kind.title} are off on this phone: turn them on in '
+          'Permissions to open this link.',
+        );
+        return;
+      }
+      // Not on the phone yet: a friend online that has it sends it.
+      info = await _askFriendsAndWait(
+        token,
+        kind,
+        () => content.groupInfo(groupId),
       );
-      return;
+      if (!context.mounted) return;
+      if (info == null) {
+        _say('None of your friends online has this ${kind.noun}.');
+        return;
+      }
     }
+    final group = info.group;
     if (postId != null && postId.isNotEmpty) {
+      // The core answers an error for a post it does not have.
+      Future<List<GxsPost>> look() async {
+        try {
+          return await content.posts(groupId, [postId]);
+        } catch (_) {
+          return const <GxsPost>[];
+        }
+      }
+
+      var posts = await look();
+      if (posts.isEmpty) {
+        // A post newer than what the phone has: the friends send it.
+        posts = await _askFriendsAndWait(token, kind, () async {
+              final found = await look();
+              return found.isEmpty ? null : found;
+            }) ??
+            const <GxsPost>[];
+      }
+      if (!context.mounted) return;
       if (kind == GxsContentKind.forums) {
+        if (posts.isEmpty) {
+          _say('This post is not on this phone yet: the forum opens.');
+        }
         unawaited(
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) =>
-                  ForumViewScreen(group: info.group, openPostId: postId),
+                  ForumViewScreen(group: group, openPostId: postId),
             ),
           ),
         );
         return;
       }
-      final posts = await content.posts(groupId, [postId]);
-      if (!context.mounted) return;
       if (posts.isNotEmpty) {
         unawaited(
           Navigator.of(context).push(
@@ -192,7 +238,7 @@ Future<void> _openGxsGroup(
     unawaited(
       Navigator.of(context).pushNamed(
         kind == GxsContentKind.forums ? '/forum' : '/channel',
-        arguments: info.group,
+        arguments: group,
       ),
     );
   } catch (e) {
@@ -229,10 +275,27 @@ Future<void> openIdentityProfile(
         return;
       }
       _say('Identity added to People');
+    } else if (!details.item1) {
+      // A link without the identity: the friends online that have it send
+      // it.
+      _say('Asking your friends for it...');
+      try {
+        await rsApiCall(
+          '/rsIdentity/requestIdentity',
+          authToken: token,
+          params: {'id': gxsId},
+        );
+      } catch (e) {
+        debugPrint('requestIdentity $gxsId: $e');
+      }
+      for (var i = 0; i < 15 && !details.item1; i++) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        details = await getIdDetails(gxsId, token);
+      }
     }
     if (!context.mounted) return;
     if (!details.item1) {
-      _say('This identity is not known on this phone yet.');
+      _say('None of your friends online has this identity.');
       return;
     }
     unawaited(
@@ -297,15 +360,18 @@ Future<void> _openRoom(
 
   Object? room =
       chatLobby.subscribedlist.firstWhereOrNull((c) => c.chatId == lobbyId);
-  if (room == null) {
+  // The friends tell which rooms they are in from time to time: a few more
+  // looks for a room just made.
+  for (var i = 0; room == null && i < 4; i++) {
+    if (i > 0) await Future<void>.delayed(const Duration(seconds: 3));
     await chatLobby.fetchAndUpdateUnsubscribed(followUp: false);
     room = chatLobby.unSubscribedlist
         .firstWhereOrNull((r) => r.lobbyId?.xstr64 == lobbyId);
   }
   if (!context.mounted) return;
   if (room == null) {
-    _say('The room ${name ?? ''} is not visible from this phone: none of '
-        'your friends is in it.');
+    _say('The room ${name ?? ''} is not visible from this phone: a room '
+        'can be joined only when one of your friends online is in it.');
     return;
   }
   try {
@@ -450,10 +516,11 @@ enum _LinkAction { open, copy, share }
 /// The menu of a RetroShare link (identity, forum, channel, post, room...)
 /// on a long press: Open, Copy, Share. A tap opens it (openMessageLink).
 Future<void> showRetroShareLinkMenu(BuildContext context, String link) async {
-  final url = link.trim().replaceAll('&amp;', '&');
-  final uri = Uri.tryParse(url);
-  final kind = uri?.host.toLowerCase() ?? '';
-  final name = uri?.queryParameters['name']?.trim() ?? '';
+  final parsed = RsLink.parse(link);
+  final url = parsed?.url ?? link.trim();
+  final kind = parsed?.kind ?? '';
+  final name = parsed?.name ?? '';
+  final notInApp = parsed?.notInApp;
   final action = await showModalBottomSheet<_LinkAction>(
     context: context,
     builder: (sheetContext) {
@@ -475,7 +542,13 @@ Future<void> showRetroShareLinkMenu(BuildContext context, String link) async {
               ),
               subtitle: kind.isEmpty ? null : Text('RetroShare link: $kind'),
             ),
-            item(_LinkAction.open, Icons.open_in_new, 'Open'),
+            ListTile(
+              leading: const Icon(Icons.open_in_new),
+              title: const Text('Open'),
+              subtitle: notInApp == null ? null : Text(notInApp),
+              enabled: notInApp == null,
+              onTap: () => Navigator.pop(sheetContext, _LinkAction.open),
+            ),
             item(_LinkAction.copy, Icons.link, 'Copy'),
             item(_LinkAction.share, Icons.share, 'Share'),
           ],
@@ -494,12 +567,11 @@ Future<void> showRetroShareLinkMenu(BuildContext context, String link) async {
   }
 }
 
-/// Whether [link] is a RetroShare link that opens a page (not a file, which
-/// has its own menu).
+/// Whether [link] is a RetroShare link other than a file (which has its own
+/// menu): every such link takes a tap and a long press.
 bool isPageRetroShareLink(String? link) {
-  final uri = Uri.tryParse(link?.trim() ?? '');
-  if (uri == null || uri.scheme.toLowerCase() != 'retroshare') return false;
-  return !{'file', 'extra', 'collection'}.contains(uri.host.toLowerCase());
+  final parsed = RsLink.parse(link);
+  return parsed != null && !parsed.isFile;
 }
 
 /// Puts [link] in the clipboard, to paste it in a chat, a room or a post.

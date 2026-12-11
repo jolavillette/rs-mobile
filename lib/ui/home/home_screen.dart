@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/eventsource.dart';
+import 'package:retroshare/apiUtils/external_links.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/common/badge_helper.dart';
 import 'package:retroshare/common/logout.dart';
@@ -102,6 +103,8 @@ class HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       _ownRoute = ModalRoute.of(context);
       HomeScreen._route = _ownRoute;
+      // A retroshare:// link touched in another app opens now.
+      ExternalLinks.listen();
     });
     _isInit = true;
     _restoreTab();
