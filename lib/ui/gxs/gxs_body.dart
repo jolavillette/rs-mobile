@@ -13,7 +13,9 @@ import 'package:retroshare/ui/room/message_delegate.dart'
 /// chat: a RetroShare link (forum, post, channel, room, identity) in the app,
 /// a web address in the browser. A tap on a picture shows it full screen, a
 /// long press saves or copies it. A file link is drawn as in a chat: a tap
-/// downloads or opens the file, a long press gives its menu.
+/// downloads or opens the file, a long press gives its menu; another
+/// RetroShare link opens on a tap and gives Open, Copy, Share on a long
+/// press.
 class GxsBody extends StatelessWidget {
   const GxsBody(this.html, {super.key});
 
@@ -41,6 +43,26 @@ class GxsBody extends StatelessWidget {
                 size: size,
                 hash: hash,
                 isIncoming: true,
+              );
+            },
+          ),
+          MatcherExtension(
+            matcher: (context) =>
+                context.elementName == 'a' &&
+                isPageRetroShareLink(context.attributes['href']),
+            builder: (extension) {
+              final href = extension.attributes['href']!;
+              final text = extension.element?.text.trim() ?? '';
+              return GestureDetector(
+                onTap: () => openMessageLink(context, href),
+                onLongPress: () => showRetroShareLinkMenu(context, href),
+                child: Text(
+                  text.isEmpty ? href : text,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
               );
             },
           ),
