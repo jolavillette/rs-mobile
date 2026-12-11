@@ -79,7 +79,7 @@ object ImageExport {
         }
     }
 
-    private fun appName(context: Context): String =
+    fun appName(context: Context): String =
         context.applicationInfo.loadLabel(context.packageManager).toString()
             .replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "RetroShare" }
 
