@@ -94,6 +94,7 @@ class MainActivity : FlutterActivity() {
         EnergyLog.registerChannel(flutterEngine, applicationContext)
         NetworkState.registerChannel(flutterEngine, applicationContext)
         ImageExport.registerChannel(flutterEngine, applicationContext)
+        DownloadFolder.registerChannel(flutterEngine, applicationContext)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME).setMethodCallHandler { call, result ->
             when (call.method) {

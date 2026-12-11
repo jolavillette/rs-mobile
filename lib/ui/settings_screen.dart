@@ -89,6 +89,17 @@ class SettingsScreenState extends State<SettingsScreen> {
                     _divider(theme),
                     _settingsTile(
                       context: context,
+                      icon: Icons.folder_rounded,
+                      iconBgColor: Colors.brown,
+                      title: 'Files',
+                      subtitle: 'Download folder, downloaded files',
+                      onTap: () {
+                        Navigator.pushNamed(context, '/files_settings');
+                      },
+                    ),
+                    _divider(theme),
+                    _settingsTile(
+                      context: context,
                       icon: Icons.chat_rounded,
                       iconBgColor: Colors.orange,
                       title: 'Chats',
