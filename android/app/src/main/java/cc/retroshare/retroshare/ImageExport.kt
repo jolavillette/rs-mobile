@@ -24,7 +24,8 @@ import java.util.Locale
 
 /**
  * Pictures shown in the app (chats, rooms, forum and channel posts): saved in
- * the phone's Pictures/<app name> folder, or copied to the clipboard.
+ * the phone's Pictures/<app name> folder, or copied to the clipboard; and
+ * downloaded files copied to the clipboard.
  */
 object ImageExport {
     private const val TAG = "ImageExport"
@@ -34,6 +35,16 @@ object ImageExport {
     fun registerChannel(engine: FlutterEngine, context: Context) {
         val main = Handler(Looper.getMainLooper())
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL_NAME).setMethodCallHandler { call, result ->
+            if (call.method == "copyFile") {
+                try {
+                    copyFile(context, call.argument<String>("path") ?: "")
+                    result.success(null)
+                } catch (e: Exception) {
+                    Log.e(TAG, "copyFile failed", e)
+                    result.error("FAILED", e.message, null)
+                }
+                return@setMethodCallHandler
+            }
             val bytes = call.argument<ByteArray>("bytes")
             if (bytes == null || bytes.isEmpty()) {
                 result.error("NO_IMAGE", "No picture", null)
@@ -114,6 +125,20 @@ object ImageExport {
             throw e
         }
         return folder
+    }
+
+    /**
+     * Puts a downloaded file on the clipboard, as it is: its content URI,
+     * given to the app that pastes it through the FileProvider of the
+     * manifest. Nothing is copied.
+     */
+    private fun copyFile(context: Context, path: String) {
+        val file = File(path)
+        if (!file.isFile) throw IllegalArgumentException("No file at $path")
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".images", file)
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+            ?: throw IllegalStateException("No clipboard")
+        clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, file.name, uri))
     }
 
     /**
