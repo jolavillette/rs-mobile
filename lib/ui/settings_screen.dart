@@ -40,7 +40,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 32),
               child: Text(
                 account == null
-                    ? 'RetroShare'
+                    ? 'RhizoLink'
                     : '${account.pgpName} (${account.locationName})',
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
@@ -70,7 +70,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.person_rounded,
                       iconBgColor: Colors.blue,
                       title: 'Node',
-                      subtitle: 'Profile, this node, RetroShare ID',
+                      subtitle: 'Profile, this node, RhizoLink ID',
                       onTap: () {
                         Navigator.pushNamed(context, '/node');
                       },

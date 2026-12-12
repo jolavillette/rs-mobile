@@ -180,9 +180,9 @@ class _NetworkTabState extends State<NetworkTab> with WidgetsBindingObserver {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Not a base'),
         content: Text(
-          '$name does not act as a base for your phone: its RetroShare is too '
+          '$name does not act as a base for your phone: its RhizoLink is too '
           'old (only recent versions are phone-friendly), or it refuses to. So '
-          'while RetroShare runs in the background, '
+          'while RhizoLink runs in the background, '
           '$name keeps waking your phone up, which drains the battery and uses '
           'mobile data. The messages that come through $name may also only '
           'arrive when you open the app. Preferably connect your phone to '

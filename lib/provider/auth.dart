@@ -149,7 +149,7 @@ class AccountCredentials with ChangeNotifier {
           return true;
         }
       } catch (error) {
-        debugPrint('Unable to restore the RetroShare API token: $error');
+        debugPrint('Unable to restore the RhizoLink API token: $error');
       }
     }
 
@@ -215,7 +215,7 @@ class AccountCredentials with ChangeNotifier {
       throw const HttpException('WRONG PASSWORD');
     } else if (resp == 2) {
       // RsInit::ERR_CANT_ACQUIRE_LOCK: another RetroShare uses this profile.
-      throw const HttpException('Another RetroShare is using this profile.');
+      throw const HttpException('Another RhizoLink is using this profile.');
     } else {
       throw HttpException('LOGIN FAILED (code $resp)');
     }
@@ -269,7 +269,7 @@ class AccountCredentials with ChangeNotifier {
 
     await mobile_service.RsServiceControl.stopRetroshare();
     if (!await mobile_service.RsServiceControl.startRetroshare()) {
-      throw const HttpException('RetroShare service failed to restart');
+      throw const HttpException('RhizoLink service failed to restart');
     }
     _authToken = null;
     _loggedinAccount = null;

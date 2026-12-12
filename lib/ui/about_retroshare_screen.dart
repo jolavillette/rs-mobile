@@ -73,7 +73,7 @@ class _AboutRetroShareScreenState extends State<AboutRetroShareScreen> {
         // A build made elsewhere has no reference to show: it falls back
         // to the versions the package and the core give.
         (
-          'RetroShare Mobile',
+          'RhizoLink',
           _mobileGit.isNotEmpty
               ? _mobileGit
               : '${package.version} (build ${package.buildNumber})',
