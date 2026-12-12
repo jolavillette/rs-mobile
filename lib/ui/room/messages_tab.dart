@@ -46,6 +46,12 @@ class MessagesTabState extends State<MessagesTab> {
   /// again when the chat is opened again, until the app is closed.
   static final Map<String, String> _drafts = {};
 
+  /// Puts [text] in the message box of the chat [chatId] when it opens next,
+  /// unless something is typed there already.
+  static void offerDraft(String chatId, String text) {
+    if ((_drafts[chatId] ?? '').trim().isEmpty) _drafts[chatId] = text;
+  }
+
   final TextEditingController msgController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
