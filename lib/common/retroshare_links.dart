@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
@@ -10,12 +12,16 @@ import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
 import 'package:retroshare/provider/subscribed.dart';
+import 'package:retroshare/ui/gxs/channel_post_screen.dart';
+import 'package:retroshare/ui/gxs/forum_view.dart';
 import 'package:retroshare/ui/home/add_friend_dialog.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // Links in messages: web addresses and RetroShare links, made clickable and
-// opened in the browser or in the app.
+// opened in the browser or in the app; and the RetroShare links the app
+// makes of its forums, channels, posts, rooms and identities, in the format
+// of the desktop (RetroShareLink.cpp).
 
 /// A web address or a RetroShare link written as plain text in a message:
 /// from http://, https://, www. or retroshare:// to the next space or tag.
@@ -93,11 +99,21 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
   final query = uri?.queryParameters ?? const <String, String>{};
   switch (kind) {
     case 'forum':
-      return _openGxsGroup(context, GxsContentKind.forums, query['id']);
+      return _openGxsGroup(
+        context,
+        GxsContentKind.forums,
+        query['id'],
+        query['msgid'],
+      );
     case 'channel':
-      return _openGxsGroup(context, GxsContentKind.channels, query['id']);
+      return _openGxsGroup(
+        context,
+        GxsContentKind.channels,
+        query['id'],
+        query['msgid'],
+      );
     case 'identity':
-      return _openIdentity(context, query['gxsid']);
+      return openIdentityProfile(context, query['gxsid']);
     case 'chat_room':
       return _openRoom(context, query['id'], query['name']);
     case 'person':
@@ -113,10 +129,13 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
 AuthToken? _token(BuildContext context) =>
     Provider.of<AccountCredentials>(context, listen: false).authtoken;
 
+/// Opens a forum or a channel, or the post [postId] names: a forum post over
+/// its forum page, a channel post on its own page.
 Future<void> _openGxsGroup(
   BuildContext context,
   GxsContentKind kind,
   String? groupId,
+  String? postId,
 ) async {
   final token = _token(context);
   if (token == null) return;
@@ -138,6 +157,33 @@ Future<void> _openGxsGroup(
       );
       return;
     }
+    if (postId != null && postId.isNotEmpty) {
+      if (kind == GxsContentKind.forums) {
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  ForumViewScreen(group: info.group, openPostId: postId),
+            ),
+          ),
+        );
+        return;
+      }
+      final posts = await content.posts(groupId, [postId]);
+      if (!context.mounted) return;
+      if (posts.isNotEmpty) {
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  ChannelPostScreen(groupId: groupId, post: posts.first),
+            ),
+          ),
+        );
+        return;
+      }
+      _say('This post is not on this phone yet: the channel opens.');
+    }
     unawaited(
       Navigator.of(context).pushNamed(
         kind == GxsContentKind.forums ? '/forum' : '/channel',
@@ -149,7 +195,8 @@ Future<void> _openGxsGroup(
   }
 }
 
-Future<void> _openIdentity(BuildContext context, String? gxsId) async {
+/// Opens the page of the identity [gxsId], where its link can be copied.
+Future<void> openIdentityProfile(BuildContext context, String? gxsId) async {
   final token = _token(context);
   if (token == null) return;
   if (gxsId == null || gxsId.isEmpty) {
@@ -277,5 +324,154 @@ Future<void> openWebLink(BuildContext context, String url) async {
   }
   if (!opened) {
     unawaited(Fluttertoast.showToast(msg: 'No app can open this link'));
+  }
+}
+
+/// [value] percent-encoded as the desktop does (QUrl::toPercentEncoding):
+/// every byte of its UTF-8 but letters, digits and -._~
+String _encode(String value) {
+  final out = StringBuffer();
+  for (final byte in utf8.encode(value)) {
+    final unreserved = (byte >= 0x30 && byte <= 0x39) ||
+        (byte >= 0x41 && byte <= 0x5a) ||
+        (byte >= 0x61 && byte <= 0x7a) ||
+        byte == 0x2d ||
+        byte == 0x2e ||
+        byte == 0x5f ||
+        byte == 0x7e;
+    if (unreserved) {
+      out.writeCharCode(byte);
+    } else {
+      out.write('%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}');
+    }
+  }
+  return out.toString();
+}
+
+/// The link of a forum or a channel, or of one of its posts.
+String gxsLink(
+  GxsContentKind kind,
+  String name,
+  String groupId, [
+  String? postId,
+]) {
+  final host = kind == GxsContentKind.forums ? 'forum' : 'channel';
+  final post = postId == null || postId.isEmpty ? '' : '&msgid=$postId';
+  return 'retroshare://$host?name=${_encode(name)}&id=$groupId$post';
+}
+
+/// The link of a chat room: its lobby id as the core writes a ChatId, "L"
+/// and 16 hexadecimal digits.
+String chatRoomLink(String name, String lobbyId) {
+  final hex = (BigInt.tryParse(lobbyId) ?? BigInt.zero)
+      .toRadixString(16)
+      .toUpperCase()
+      .padLeft(16, '0');
+  return 'retroshare://chat_room?name=${_encode(name)}&id=L$hex';
+}
+
+/// The link of an identity, with its data so that the receiver can use it
+/// before it reaches them through their friends. Null when the core cannot
+/// export it.
+Future<String?> identityLink(
+  AuthToken token,
+  String gxsId,
+  String name,
+) async {
+  final answer = await rsApiCall(
+    '/rsIdentity/exportIdentityLink',
+    authToken: token,
+    params: {'id': gxsId, 'includeGxsData': true, 'baseUrl': ''},
+  );
+  final radix = answer['link'];
+  if (answer['retval'] != true || radix is! String || radix.isEmpty) {
+    return null;
+  }
+  return 'retroshare://identity?gxsid=$gxsId&name=${_encode(name)}'
+      '&groupdata=${_encode(radix)}';
+}
+
+/// The titles of the links the app copied with one, by link.
+final Map<String, String> _copiedTitles = {};
+
+/// Puts [link] in the clipboard, to paste it in a chat, a room or a post.
+/// With a [title], the link pasted in a message of this app goes as the
+/// desktop sends links, its title linked; without, as plain text.
+Future<void> copyRetroShareLink(String link, {String? title}) async {
+  final name = title?.trim() ?? '';
+  if (name.isEmpty) {
+    _copiedTitles.remove(link);
+  } else {
+    _copiedTitles[link] = name;
+  }
+  await Clipboard.setData(ClipboardData(text: link));
+  _say(name.isEmpty ? 'Link copied as text' : 'Link copied');
+}
+
+/// [html], the escaped text of a message, with each link the app copied
+/// with a title written as the desktop writes links: the title, linked.
+String titleCopiedLinks(String html) {
+  if (_copiedTitles.isEmpty) return html;
+  const element = HtmlEscape(HtmlEscapeMode.element);
+  final byEscaped = {
+    for (final link in _copiedTitles.keys) element.convert(link): link,
+  };
+  final keys = byEscaped.keys.toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  // A whole link only: followed by the end, a space, a tag or the
+  // punctuation that ends a sentence.
+  final pattern = RegExp(
+    '(${keys.map(RegExp.escape).join('|')})'
+    r'(?=$|[\s<>"]|[.,;:!?)](?:\s|$))',
+  );
+  return html.replaceAllMapped(pattern, (match) {
+    final link = byEscaped[match.group(1)]!;
+    final href = const HtmlEscape(HtmlEscapeMode.attribute).convert(link);
+    return '<a href="$href">${element.convert(_copiedTitles[link]!)}</a>';
+  });
+}
+
+/// Copies the link of a forum or a channel, or of one of its posts, with the
+/// name of the group or the title of the post, or [asText].
+Future<void> copyGxsLink(
+  GxsContent content,
+  String groupId, {
+  String? postId,
+  String? postTitle,
+  bool asText = false,
+}) async {
+  try {
+    final info = await content.groupInfo(groupId);
+    final groupName = info?.group.name ?? '';
+    final title = postId == null || postId.isEmpty
+        ? groupName
+        : (postTitle == null || postTitle.isEmpty ? groupName : postTitle);
+    await copyRetroShareLink(
+      gxsLink(content.kind, groupName, groupId, postId),
+      title: asText ? null : title,
+    );
+  } catch (e) {
+    _say('Cannot make the link: $e');
+  }
+}
+
+/// Copies the link of an identity, with its name, or [asText].
+Future<void> copyIdentityLink(
+  BuildContext context,
+  String gxsId,
+  String name, {
+  bool asText = false,
+}) async {
+  final token = _token(context);
+  if (token == null) return;
+  try {
+    final link = await identityLink(token, gxsId, name);
+    if (link == null) {
+      _say('This identity cannot be shared yet.');
+      return;
+    }
+    await copyRetroShareLink(link, title: asText ? null : name);
+  } catch (e) {
+    _say('Cannot make the link: $e');
   }
 }

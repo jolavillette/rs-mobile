@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/drawer.dart';
 import 'package:retroshare/common/identicon.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
@@ -121,6 +123,26 @@ class ProfileScreenState extends State<ProfileScreen> {
                       },
                     ),
                   ],
+                  const SizedBox(height: 10),
+                  _buildGradientButton(
+                    context,
+                    'Copy link',
+                    Icons.link,
+                    () => copyIdentityLink(
+                      context,
+                      widget.curr.mId,
+                      widget.curr.name ?? '',
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => copyIdentityLink(
+                      context,
+                      widget.curr.mId,
+                      widget.curr.name ?? '',
+                      asText: true,
+                    ),
+                    child: const Text('Copy link as text'),
+                  ),
                 ],
               ),
             ),
@@ -168,8 +190,12 @@ class ProfileScreenState extends State<ProfileScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.copy, size: 18),
+            tooltip: 'Copy',
             onPressed: () {
-              // Todo: Implement copy to clipboard
+              Clipboard.setData(ClipboardData(text: value));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('$label copied')),
+              );
             },
           ),
         ],
