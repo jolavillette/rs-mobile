@@ -11,6 +11,7 @@ import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/chat_receipts.dart';
+import 'package:retroshare/common/image_actions.dart';
 import 'package:retroshare/common/nickname_color.dart';
 import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/provider/room.dart';
@@ -461,6 +462,7 @@ class MessageDelegate extends StatelessWidget {
                       ),
                     );
                   },
+                  onLongPress: () => showImageActions(context, decodedBytes),
                   child: isSticker
                       ? SizedBox(width: 180, height: 180, child: image)
                       : image,
@@ -687,12 +689,15 @@ class FullScreenPictureViewer extends StatelessWidget {
       body: Stack(
         children: [
           Center(
-            child: InteractiveViewer(
-              minScale: 0.5,
-              maxScale: 4,
-              child: Image.memory(
-                imageBytes,
-                fit: BoxFit.contain,
+            child: GestureDetector(
+              onLongPress: () => showImageActions(context, imageBytes),
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4,
+                child: Image.memory(
+                  imageBytes,
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
           ),
@@ -704,6 +709,18 @@ class FullScreenPictureViewer extends StatelessWidget {
               child: IconButton(
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
                 onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 10,
+            right: 10,
+            child: CircleAvatar(
+              backgroundColor: Colors.black54,
+              child: IconButton(
+                icon: const Icon(Icons.more_vert, color: Colors.white),
+                tooltip: 'Save or copy',
+                onPressed: () => showImageActions(context, imageBytes),
               ),
             ),
           ),
