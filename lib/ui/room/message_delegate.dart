@@ -547,10 +547,15 @@ class MessageDelegate extends StatelessWidget {
               ),
             );
             // This builder draws every link that is not a file, so the tap
-            // is handled here: onLinkTap never sees these links.
+            // is handled here: onLinkTap never sees these links. A
+            // RetroShare link (identity, forum, channel, post...) also has a
+            // menu on a long press.
             if (href == null) return link;
             return GestureDetector(
               onTap: () => openMessageLink(context, href),
+              onLongPress: isPageRetroShareLink(href)
+                  ? () => showRetroShareLinkMenu(context, href)
+                  : null,
               child: link,
             );
           },
