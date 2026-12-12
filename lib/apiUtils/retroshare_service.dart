@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart' as rs;
 
 const rsPlatform = MethodChannel(rs.RETROSHARE_CHANNEL_NAME);
@@ -50,7 +52,10 @@ class RsServiceControl {
   static Process? _process;
 
   static Future<bool> startRetroshare() {
-    _startFuture ??= _doStartRetroshare().whenComplete(() {
+    _startFuture ??= _doStartRetroshare().then((started) async {
+      if (started) await _announceAppVersion();
+      return started;
+    }).whenComplete(() {
       _startFuture = null;
     });
     return _startFuture!;
@@ -172,5 +177,30 @@ class RsServiceControl {
     } catch (err) {
       throw Exception('The service could not be restarted');
     }
+  }
+}
+
+/// Tells the core which app runs it, for example "RetroShare 350-g03a0acbcb":
+/// the app's name and what the build script says was built, or the app's
+/// version for a build made elsewhere. The core gives it to the friend nodes
+/// together with its own version, so they see which build this phone runs.
+/// Done each time the core is found running, before the login. A core that
+/// has no such call answers with an error, which is ignored.
+Future<void> _announceAppVersion() async {
+  const git = String.fromEnvironment('RS_MOBILE_GIT');
+  try {
+    final package = await PackageInfo.fromPlatform();
+    final version = git.isNotEmpty ? git : package.version;
+    await http
+        .post(
+          Uri.parse(
+            '${rs.getRetroshareServicePrefix()}/rsJsonApi/setAppVersion',
+          ),
+          headers: {HttpHeaders.contentTypeHeader: 'application/json'},
+          body: jsonEncode({'appVersion': '${package.appName} $version'}),
+        )
+        .timeout(const Duration(seconds: 5));
+  } catch (e) {
+    print('Cannot tell the core the version of the app: $e');
   }
 }
