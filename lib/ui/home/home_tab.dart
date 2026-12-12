@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
+import 'package:retroshare/provider/friend_requests.dart';
 import 'package:retroshare/ui/home/add_friend_dialog.dart';
+import 'package:retroshare/ui/home/friend_requests_card.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -31,6 +33,11 @@ class _HomeTabState extends State<HomeTab> {
   void initState() {
     super.initState();
     _loadOwnId();
+    // Home is built at login whatever the tab: the friend requests are
+    // followed from then on, notified even while another tab shows.
+    final authToken =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (authToken != null) FriendRequests.instance.listen(authToken);
   }
 
   Future<void> _loadOwnId() async {
@@ -113,6 +120,7 @@ class _HomeTabState extends State<HomeTab> {
     return ListView(
       padding: const EdgeInsets.all(RsScale.s4),
       children: [
+        const FriendRequestsCard(),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
