@@ -89,6 +89,21 @@ Future<DownloadFolders?> readDownloadFolders(AuthToken? token) async {
   }
 }
 
+/// Opens the phone's Files app on [folder], a folder of the shared storage:
+/// 'folder' when it opened there, 'downloads' when only the Downloads view
+/// did, null when nothing did.
+Future<String?> openInFilesApp(String folder) async {
+  if (!Platform.isAndroid) return null;
+  try {
+    return await _channel.invokeMethod<String>('openFolder', {'path': folder});
+  } on MissingPluginException {
+    return null;
+  } on PlatformException catch (error) {
+    debugPrint('Open $folder: ${error.message}');
+    return null;
+  }
+}
+
 /// The core puts the next finished downloads in [folder].
 Future<bool> setDownloadFolder(AuthToken token, String folder) async {
   try {
