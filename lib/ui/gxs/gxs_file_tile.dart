@@ -107,7 +107,11 @@ class _GxsFileTileState extends State<GxsFileTile> {
     final path = info['path'] is String ? info['path'] as String : '';
     final name =
         info['fname'] is String ? info['fname'] as String : widget.file.name;
-    if (path.isEmpty || path.endsWith(name)) return path;
+    // A complete file has its full path, whose name may differ from the one
+    // asked for ("name (1).ext" when a file of that name was there).
+    if (path.isEmpty || path.endsWith(name) || FileSystemEntity.isFileSync(path)) {
+      return path;
+    }
     return path.endsWith('/') ? '$path$name' : '$path/$name';
   }
 
