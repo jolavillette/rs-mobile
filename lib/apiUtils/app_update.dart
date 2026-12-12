@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:retroshare/apiUtils/gxs_changes.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/common/notifications.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -447,6 +448,8 @@ class AppUpdateWatch {
     if (token == null || _running || !await autoUpdatesOn()) return;
     _running = true;
     try {
+      await requestGxsSync(token, [GxsContentKind.channels]);
+      await Future<void>.delayed(const Duration(seconds: 30));
       final result = await checkForUpdate(token);
       final update = result.update;
       if (result.state != UpdateState.available || update == null) return;

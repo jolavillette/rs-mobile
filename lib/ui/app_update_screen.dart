@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/app_update.dart';
+import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/provider/auth.dart';
 
 /// Preferences > About > Updates: the switch of the automatic updates, the
@@ -46,6 +48,10 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       _status = null;
     });
     try {
+      // The newest posts first: the friends online are asked for them, and
+      // they take a few seconds to come.
+      await requestGxsSync(token, [GxsContentKind.channels]);
+      await Future<void>.delayed(const Duration(seconds: 5));
       final check = await checkForUpdate(token);
       if (mounted) setState(() => _check = check);
     } catch (e) {

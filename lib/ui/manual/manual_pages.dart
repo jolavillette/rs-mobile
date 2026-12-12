@@ -198,6 +198,12 @@ the posts of those you subscribe to. The app reads them; it does not post.
 Both services are off at first: synchronizing them costs data, battery and
 storage, channels most of all. Each page has a button to turn its service
 on; [Permissions](permissions.md) turns them off again.
+
+New posts come from your friends by themselves. Pulling a list, a forum or
+a channel down asks the friends online for news at once; RetroShare does it
+for a whole service, so one forum pulled down asks about every forum you
+follow. **Sync all**, above the lists, asks for the forums and the channels
+together.
 ''',
   'homes': '''
 # Bases
