@@ -63,6 +63,7 @@ void main() {
         'chat_room',
         'collection',
         'message',
+        'circle',
       ]) {
         expect(RsLink.parse('retroshare://$kind?x=1')!.notInApp, isNull);
       }
@@ -72,7 +73,6 @@ void main() {
         expect(link.notInApp, contains('old'));
       }
       for (final kind in [
-        'circle',
         'posted',
         'wire',
         'search',

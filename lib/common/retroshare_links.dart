@@ -15,6 +15,7 @@ import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
 import 'package:retroshare/provider/subscribed.dart';
+import 'package:retroshare/ui/circle_link_screen.dart';
 import 'package:retroshare/ui/gxs/channel_post_screen.dart';
 import 'package:retroshare/ui/gxs/forum_view.dart';
 import 'package:retroshare/ui/home/add_friend_dialog.dart';
@@ -96,9 +97,9 @@ void openMessageLink(BuildContext context, String link) {
 void _say(String message) => unawaited(Fluttertoast.showToast(msg: message));
 
 /// The kinds of RetroShare links of the desktop (RetroShareLink.cpp) that
-/// open here: forum, channel, identity, chat room, person, collection and
-/// message; file and extra are drawn as attachments, certificate adds a
-/// friend. The other kinds say why they do not open (RsLink.notInApp).
+/// open here: forum, channel, identity, chat room, person, collection,
+/// message and circle; file and extra are drawn as attachments, certificate
+/// adds a friend. The other kinds say why they do not open (RsLink.notInApp).
 Future<void> _openRetroShareLink(BuildContext context, String url) async {
   final link = RsLink.parse(url);
   if (link == null) return;
@@ -133,6 +134,20 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
       return openCollectionLink(context, token, link.url, link.name);
     case 'message':
       return _openMessageLink(context, link['id'], link['subject']);
+    case 'circle':
+      final id = (link['id'] ?? '').trim();
+      if (id.isEmpty) {
+        _say('This link is incomplete: it names no circle.');
+        return;
+      }
+      unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CircleLinkScreen(circleId: id, name: link.name),
+          ),
+        ),
+      );
+      return;
   }
   _say(link.notInApp ?? 'The app cannot open this link yet.');
 }
