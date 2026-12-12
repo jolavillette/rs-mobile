@@ -1,12 +1,12 @@
 package cc.retroshare.retroshare
 
 import android.app.DownloadManager
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -39,36 +39,48 @@ object DownloadFolder {
         return downloads.absolutePath + "/" + ImageExport.appName(context)
     }
 
+    private const val TAG = "DownloadFolder"
+
+    /** Starts [intent] in a new task; false (and logged) when it cannot. */
+    private fun tryStart(context: Context, what: String, intent: Intent): Boolean =
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Log.i(TAG, "openFolder: $what started")
+            true
+        } catch (e: Exception) {
+            // Not installed (ActivityNotFoundException), refused (SecurityException)...
+            Log.i(TAG, "openFolder: $what failed: $e")
+            false
+        }
+
     /**
-     * Opens the Files app on [path], a folder of the phone's shared storage:
-     * "folder" when it opened there, "downloads" when only the system's
-     * Downloads view would open (a file manager that does not take a folder),
-     * null when nothing did.
+     * Opens a file manager on [path], a folder of the phone's shared storage:
+     * "folder" when one opened there, "downloads" when only the system's
+     * Downloads view did, null when nothing did. Tried in order: Samsung's
+     * My Files, which takes a path; the Files app (DocumentsUI) on the
+     * folder's document; the Downloads view.
      */
     @Suppress("DEPRECATION")
     private fun openFolder(context: Context, path: String): String? {
+        val myFiles = Intent("samsung.myfiles.intent.action.LAUNCH_MY_FILES")
+            .setPackage("com.sec.android.app.myfiles")
+            .putExtra("samsung.myfiles.intent.extra.START_PATH", path)
+        if (tryStart(context, "My Files", myFiles)) return "folder"
+
         val root = Environment.getExternalStorageDirectory().absolutePath
         if (path.startsWith("$root/")) {
             val uri = DocumentsContract.buildDocumentUri(
                 "com.android.externalstorage.documents",
                 "primary:" + path.substring(root.length + 1),
             )
-            val intent = Intent(Intent.ACTION_VIEW)
+            val view = Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            try {
-                context.startActivity(intent)
-                return "folder"
-            } catch (e: ActivityNotFoundException) {
-                // Below: the Downloads view.
-            }
+            if (tryStart(context, "document $uri", view)) return "folder"
         }
-        return try {
-            context.startActivity(
-                Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+
+        return if (tryStart(context, "Downloads view", Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))) {
             "downloads"
-        } catch (e: ActivityNotFoundException) {
+        } else {
             null
         }
     }
