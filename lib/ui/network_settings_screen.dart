@@ -388,6 +388,26 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
                   ),
                   const SizedBox(height: 16),
 
+                  SizedBox(
+                    width: double.infinity,
+                    child: Tooltip(
+                      message: 'Removes the addresses of unknown origin, '
+                          'for this node and every friend node. The current '
+                          'addresses stay, and the ones a node gave itself, '
+                          'the ones a connection reached and the ones you '
+                          'entered.',
+                      child: OutlinedButton.icon(
+                        onPressed:
+                            _cleaningAddresses ? null : _cleanAllAddresses,
+                        icon: const Icon(Icons.cleaning_services_outlined),
+                        label: const Text(
+                          "Clean addresses (mine and friends')",
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   _statusTile(
                     context: context,
                     title: 'DHT',
@@ -663,5 +683,47 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
       suffixIndex++;
     }
     return '${scaled.toStringAsFixed(1)} ${suffixes[suffixIndex]}';
+  }
+
+  /// The request of Clean addresses runs: its button waits.
+  bool _cleaningAddresses = false;
+
+  /// The core removes, for this node and every friend node, the addresses
+  /// of unknown origin. The current addresses stay, and the ones a node
+  /// gave itself, the ones a connection reached and the ones the user
+  /// entered.
+  Future<void> _cleanAllAddresses() async {
+    final authToken =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (authToken == null || _cleaningAddresses) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _cleaningAddresses = true);
+    var removed = -1;
+    try {
+      final res = await rsApiCall(
+        '/rsPeers/cleanAllAddressHistories',
+        authToken: authToken,
+      );
+      final n = res['retval'];
+      if (n is num) removed = n.toInt();
+    } catch (e) {
+      debugPrint('Error cleaning the address histories: $e');
+    }
+    if (!mounted) return;
+    setState(() => _cleaningAddresses = false);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          removed < 0
+              ? 'Could not clean the addresses.'
+              : removed == 0
+                  ? '0 addresses removed'
+                  : removed == 1
+                      ? '1 address removed'
+                      : '$removed addresses removed',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 }
