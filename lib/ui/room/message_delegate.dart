@@ -10,6 +10,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
+import 'package:retroshare/common/chat_receipts.dart';
 import 'package:retroshare/common/nickname_color.dart';
 import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/provider/room.dart';
@@ -160,6 +161,9 @@ class MessageDelegate extends StatelessWidget {
     // system's on the left.
     final mine = !isIncoming && !isSystem;
 
+    // A received distant chat message on screen is read.
+    if (isIncoming && !isSystem) ChatReceipts.instance.shown(data);
+
     // Custom RetroShare Bubble Look
     if (style == BubbleStyle.bubble) {
       return Padding(
@@ -206,6 +210,7 @@ class MessageDelegate extends StatelessWidget {
                 bubbleTitle,
                 formattedTime,
                 rightOfBubble: true,
+                receipt: ReceiptMark(data),
               ),
             ],
           ],
@@ -264,15 +269,21 @@ class MessageDelegate extends StatelessWidget {
             if (mine)
               Padding(
                 padding: const EdgeInsets.only(top: 4, right: 8),
-                child: Text(
-                  '$bubbleTitle - $formattedTime',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.6),
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$bubbleTitle - $formattedTime',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withOpacity(0.6),
+                      ),
+                    ),
+                    ReceiptMark(data),
+                  ],
                 ),
               ),
           ],
@@ -312,19 +323,27 @@ class MessageDelegate extends StatelessWidget {
     String title,
     String time, {
     required bool rightOfBubble,
+    Widget? receipt,
   }) {
+    final timeText = Text(
+      time,
+      style: TextStyle(
+        fontSize: 10,
+        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+      ),
+    );
     final column = Column(
       crossAxisAlignment:
           rightOfBubble ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          time,
-          style: TextStyle(
-            fontSize: 10,
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+        if (receipt == null)
+          timeText
+        else
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [timeText, receipt],
           ),
-        ),
         Text(
           title,
           textAlign: rightOfBubble ? TextAlign.start : TextAlign.end,
