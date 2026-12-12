@@ -21,11 +21,14 @@ class CreateIdentityScreenState extends State<CreateIdentityScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // The label of the tab shown is the highlighted one: Signed Identity at
+    // 0, Pseudo Identity at 1. It was the other way round, and a signed
+    // identity looked like the pseudonymous choice.
     _leftTabIconColor =
-        ColorTween(begin: Theme.of(context).colorScheme.surfaceContainerHighest, end: Theme.of(context).colorScheme.primary)
+        ColorTween(begin: Theme.of(context).colorScheme.primary, end: Theme.of(context).colorScheme.surfaceContainerHighest)
             .animate(_tabController.animation!);
     _rightTabIconColor =
-        ColorTween(begin: Theme.of(context).colorScheme.primary, end: Theme.of(context).colorScheme.surfaceContainerHighest)
+        ColorTween(begin: Theme.of(context).colorScheme.surfaceContainerHighest, end: Theme.of(context).colorScheme.primary)
             .animate(_tabController.animation!);
   }
 
@@ -79,6 +82,25 @@ class CreateIdentityScreenState extends State<CreateIdentityScreen>
                         appBarHeight: _appBarHeight,
                       ),
                   ],
+                ),
+              ),
+            ),
+            // What the choice means: a pseudonymous identity cannot be
+            // signed later, and signed chat rooms refuse it.
+            AnimatedBuilder(
+              animation: _tabController,
+              builder: (context, _) => Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(
+                  _tabController.index == 0
+                      ? 'Signed: linked to your profile. Your friends see '
+                          'that it is yours, and it can join signed chat '
+                          'rooms. The usual choice.'
+                      : 'Pseudonymous: nobody can tie it to your profile, '
+                          'not even your friends. Signed chat rooms refuse '
+                          'it, and it cannot be signed later.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             ),
