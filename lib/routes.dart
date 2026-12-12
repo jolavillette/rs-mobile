@@ -11,6 +11,7 @@ import 'package:retroshare/ui/create_identity/create_identity_screen.dart';
 import 'package:retroshare/ui/create_room_screen.dart';
 import 'package:retroshare/ui/direct_peer_chat_screen.dart';
 import 'package:retroshare/ui/discover_chats_screen.dart';
+import 'package:retroshare/ui/files_settings_screen.dart';
 import 'package:retroshare/ui/forums_channels_settings_screen.dart';
 import 'package:retroshare/ui/manual/manual_screen.dart';
 import 'package:retroshare/ui/friend_location_detail_screen.dart';
@@ -218,6 +219,8 @@ class RouteGenerator {
         return MaterialPageRoute(
           builder: (_) => const ForumsChannelsSettingsScreen(),
         );
+      case '/files_settings':
+        return MaterialPageRoute(builder: (_) => const FilesSettingsScreen());
       default:
         debugPrint('Error: Route not found: ${settings.name}');
         return _errorRoute();

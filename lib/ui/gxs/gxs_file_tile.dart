@@ -84,8 +84,11 @@ class _GxsFileTileState extends State<GxsFileTile> {
       }
       final status = _int(info['downloadStatus'], 0);
       final path = _fullPath(info);
-      if (_complete.contains(status) ||
-          (status == 0 && path.isNotEmpty && File(path).existsSync())) {
+      // Complete only while the file is there: deleted (Preferences >
+      // Files), it can be downloaded again.
+      if ((_complete.contains(status) || status == 0) &&
+          path.isNotEmpty &&
+          File(path).existsSync()) {
         _path = path;
         _show(_FileState.complete);
       } else if (_active.contains(status)) {
