@@ -144,6 +144,20 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                     finishAndRemoveTask()
                 }
+                // "Stay logged in on this device": the node's password.
+                "secretSet" -> {
+                    val name = call.argument<String>("name")
+                    val value = call.argument<String>("value")
+                    result.success(name != null && value != null && SecretStore.set(applicationContext, name, value))
+                }
+                "secretGet" -> {
+                    val name = call.argument<String>("name")
+                    result.success(name?.let { SecretStore.get(applicationContext, it) })
+                }
+                "secretDelete" -> {
+                    val name = call.argument<String>("name")
+                    result.success(name != null && SecretStore.delete(applicationContext, name))
+                }
                 else -> result.notImplemented()
             }
         }
