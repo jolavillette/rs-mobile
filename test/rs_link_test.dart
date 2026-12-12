@@ -64,6 +64,7 @@ void main() {
         'collection',
         'message',
         'circle',
+        'posted',
       ]) {
         expect(RsLink.parse('retroshare://$kind?x=1')!.notInApp, isNull);
       }
@@ -73,7 +74,6 @@ void main() {
         expect(link.notInApp, contains('old'));
       }
       for (final kind in [
-        'posted',
         'wire',
         'search',
       ]) {
