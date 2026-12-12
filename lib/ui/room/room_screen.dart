@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/identicon.dart';
 import 'package:retroshare/common/person_delegate.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/common/styles.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/provider/friend_location.dart';
@@ -28,6 +29,8 @@ enum _ChatMenuAction {
   identity,
   notifications,
   invite,
+  copyLink,
+  copyLinkAsText,
   leave,
   close,
 }
@@ -494,6 +497,17 @@ class RoomScreenState extends State<RoomScreen>
       case _ChatMenuAction.invite:
         await _inviteFriends();
         return;
+      case _ChatMenuAction.copyLink:
+      case _ChatMenuAction.copyLinkAsText:
+        final lobbyId = widget.chat.chatId;
+        if (lobbyId != null) {
+          final name = widget.chat.chatName ?? '';
+          await copyRetroShareLink(
+            chatRoomLink(name, lobbyId),
+            title: action == _ChatMenuAction.copyLink ? name : null,
+          );
+        }
+        return;
       case _ChatMenuAction.leave:
         await _leaveRoom();
         return;
@@ -744,6 +758,22 @@ class RoomScreenState extends State<RoomScreen>
                           child: ListTile(
                             leading: Icon(Icons.person_add_alt),
                             title: Text('Invite friends'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        const PopupMenuItem<_ChatMenuAction>(
+                          value: _ChatMenuAction.copyLink,
+                          child: ListTile(
+                            leading: Icon(Icons.link),
+                            title: Text('Copy link'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        const PopupMenuItem<_ChatMenuAction>(
+                          value: _ChatMenuAction.copyLinkAsText,
+                          child: ListTile(
+                            leading: Icon(Icons.text_fields),
+                            title: Text('Copy link as text'),
                             contentPadding: EdgeInsets.zero,
                           ),
                         ),
