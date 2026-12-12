@@ -3,9 +3,11 @@ package cc.retroshare.retroshare
 import android.annotation.SuppressLint
 import android.app.*
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ServiceConnection
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -123,6 +125,14 @@ class RetroShareServiceAndroid : RsService() {
 
         EnergyLog.serviceStarted(this)
 
+        // Keeps the interface's process from being frozen in the background:
+        // it shows the notifications. See UiProcessAnchor.
+        uiAnchorBound = bindService(
+            Intent(this, UiProcessAnchor::class.java),
+            uiAnchor,
+            Context.BIND_AUTO_CREATE,
+        )
+
         super.onCreate()
 
         // The keep-alive interval follows the network: the callback gives
@@ -160,6 +170,10 @@ class RetroShareServiceAndroid : RsService() {
 
     override fun onDestroy() {
         rsInitialized = false
+        if (uiAnchorBound) {
+            unbindService(uiAnchor)
+            uiAnchorBound = false
+        }
         cancelKeepAlive()
         if (networkCallbackRegistered) {
             (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
@@ -203,6 +217,13 @@ class RetroShareServiceAndroid : RsService() {
     }
 
     private var keepAliveReceiverRegistered = false
+
+    private var uiAnchorBound = false
+
+    private val uiAnchor = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {}
+        override fun onServiceDisconnected(name: ComponentName?) {}
+    }
 
     private val keepAliveReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
