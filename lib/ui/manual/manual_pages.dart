@@ -142,13 +142,15 @@ phone, so keep RetroShare running until they have it.
 With the app in the background, a notification comes for a direct or
 distant chat message, a room line that mentions your name, an invitation,
 and the first line of a room after five minutes of silence. The other lines
-of a room are kept by your friend's desktop until you come back: see
+of a room are kept by your friend's desktop until you come back, unless you
+turn **Every room line in the background** on, in the chat settings: see
 [The phone in the background](background.md).
 
 The new posts of the forums and channels you follow give no notification
-unless you turn **Notify new posts** on, in the services of the node, under
-Forums and Channels. The friend that serves your phone then wakes it up for
-each new post, also in the background: little, as long as posts are rare.
+unless you turn **Notify new posts** on, in Preferences, Forums and
+channels. The friend that serves your phone then wakes it up for each new
+post, also in the background: little, as long as posts are rare. Forums or
+Channels must be on, in the services of the node.
 ''',
   'history': '''
 # Room history
@@ -252,6 +254,8 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
 - **Network**: the addresses of this node, the DHT, and whether this node
   relays the tunnels and searches of other nodes.
 - **Chats**: see [Chat settings](chat-settings.md).
+- **Forums and channels**: **Notify new posts**, a notification for each
+  new post of the forums and channels you follow, also in the background.
 - **Appearance**: the theme, light, dark or the one of the device.
 - **Permissions**: the services of the node, see
   [Permissions](permissions.md).
@@ -275,6 +279,11 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
   read their message. Off by default. Your own messages in a distant chat
   show three dots on their way, one check once delivered, and two blue
   checks once read by someone who sends read receipts.
+- **Every room line in the background**: off by default. Off, a room
+  notifies in the background its first line after five minutes of silence
+  and the lines that mention your name; the others wait until you open the
+  app. On, every line of the rooms you joined reaches the phone at once,
+  with a notification: one wake-up of the phone per line.
 
 ## History
 
