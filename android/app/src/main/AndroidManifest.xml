@@ -28,6 +28,12 @@
          can grant these two; without them the page shows the rest. -->
     <uses-permission android:name="android.permission.BATTERY_STATS" />
     <uses-permission android:name="android.permission.DUMP" />
+    <!-- The app installs the newer APKs of itself that RetroShare downloads
+         from the channel of its updates (AppUpdate.kt); the second lets
+         Android 12 and later skip the confirmation once the app installed
+         itself. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:label="RhizoLink"
@@ -140,6 +146,16 @@
         <service
             android:name=".UiProcessAnchor"
             android:exported="false" />
+
+        <!-- The installer's answers to an update of the app, and the
+             notification after the app was replaced (AppUpdate.kt). -->
+        <receiver
+            android:name=".AppUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

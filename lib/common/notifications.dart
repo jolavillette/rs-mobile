@@ -76,6 +76,10 @@ void configureSelectNotificationSubject(BuildContext context) {
     if (payload == null) return;
     if (payload == '/notification') {
       navigatorKey.currentState?.pushNamed('/notification');
+    } else if (payload == '/app_update') {
+      // A newer version of the app is available: its page, where the user
+      // installs it if he wants.
+      unawaited(navigatorKey.currentState?.pushNamed('/app_update'));
     } else {
       await openChatOfNotification(payload);
     }

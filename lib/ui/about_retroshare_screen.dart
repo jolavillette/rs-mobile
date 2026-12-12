@@ -28,6 +28,7 @@ class _AboutRetroShareScreenState extends State<AboutRetroShareScreen> {
 
   /// (name, version) rows, in display order.
   List<(String, String)> _versions = [];
+
   List<(String, String)>? _libraries;
 
   @override
@@ -127,6 +128,13 @@ class _AboutRetroShareScreenState extends State<AboutRetroShareScreen> {
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               children: [
+                if (Platform.isAndroid)
+                  ListTile(
+                    leading: const Icon(Icons.system_update),
+                    title: const Text('Updates'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.pushNamed(context, '/app_update'),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                   child: Text('Versions', style: text.titleSmall),
