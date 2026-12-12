@@ -69,7 +69,13 @@ class _ChannelPostScreenState extends State<ChannelPostScreen> {
     final post = widget.post;
     final thumbnail = post.thumbnail;
     return ListView(
-      padding: const EdgeInsets.all(RsScale.s4),
+      // Down to above the system navigation bar.
+      padding: EdgeInsets.fromLTRB(
+        RsScale.s4,
+        RsScale.s4,
+        RsScale.s4,
+        RsScale.s4 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
       children: [
         Text(
           title,
