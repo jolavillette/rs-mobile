@@ -619,8 +619,14 @@ String gxsLink(
 ]) {
   final host = kind == GxsContentKind.forums ? 'forum' : 'channel';
   final post = postId == null || postId.isEmpty ? '' : '&msgid=$postId';
-  return 'retroshare://$host?name=${_encode(name)}&id=$groupId$post';
+  final fallback = kind == GxsContentKind.forums ? 'Forum' : 'Channel';
+  return 'retroshare://$host?name=${_encode(_nameOr(name, fallback))}'
+      '&id=$groupId$post';
 }
+
+/// The desktop refuses a forum, channel or room link without a name.
+String _nameOr(String name, String fallback) =>
+    name.trim().isEmpty ? fallback : name;
 
 /// The link of a chat room: its lobby id as the core writes a ChatId, "L"
 /// and 16 hexadecimal digits.
@@ -629,7 +635,8 @@ String chatRoomLink(String name, String lobbyId) {
       .toRadixString(16)
       .toUpperCase()
       .padLeft(16, '0');
-  return 'retroshare://chat_room?name=${_encode(name)}&id=L$hex';
+  return 'retroshare://chat_room?name=${_encode(_nameOr(name, 'Room'))}'
+      '&id=L$hex';
 }
 
 /// The link of an identity, with its data so that the receiver can use it
