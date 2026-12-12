@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/common/identity_avatar.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
@@ -47,6 +48,14 @@ class _ForumScreenState extends State<ForumScreen> {
     super.initState();
     _subscribed = widget.group.subscribed;
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Pulled down: the friends online are asked for new posts first.
+  Future<void> _syncAndLoad() async {
+    final token =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (token != null) await requestGxsSync(token, [GxsContentKind.forums]);
+    await _load();
   }
 
   Future<void> _load() async {
@@ -147,13 +156,14 @@ class _ForumScreenState extends State<ForumScreen> {
             onChanged: () {
               if (mounted) setState(() {});
             },
+            onUnsubscribe: () => _subscribe(false),
           ),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
-              onRefresh: _load,
+              onRefresh: _syncAndLoad,
               child: ListView(
                 children: [
                   GxsGroupBar(

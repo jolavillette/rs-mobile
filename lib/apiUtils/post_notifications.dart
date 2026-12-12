@@ -121,7 +121,7 @@ class PostNotifier {
       'Post notifications: ${kind.noun} $groupId "$name", '
       'post $postId "$title"',
     );
-    await _show(kind, groupId, name, title);
+    await _show(kind, groupId, postId, name, title);
   }
 
   /// The name of the group: asked for this group alone, then looked up in
@@ -174,6 +174,7 @@ class PostNotifier {
   static Future<void> _show(
     GxsContentKind kind,
     String groupId,
+    String postId,
     String name,
     String postTitle,
   ) async {
@@ -194,7 +195,8 @@ class PostNotifier {
             color: Color.fromARGB(255, 35, 144, 191),
           ),
         ),
-        payload: '${kind.noun}:$groupId',
+        // A tap opens the post (see openNotificationTarget).
+        payload: '${kind.noun}:$groupId:$postId',
       );
     } catch (e) {
       debugPrint('Post notifications: cannot show one: $e');

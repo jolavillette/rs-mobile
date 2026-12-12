@@ -4,12 +4,16 @@ import 'package:flutter/widgets.dart';
 import 'package:retroshare/apiUtils/retroshare_service.dart';
 
 // "Stay logged in": the password of a node, kept in the secure store of the
-// device so that the app logs in by itself when it starts. On iOS the system
-// may end the app at any time while it is in background; without this, a
-// notification then opens on the sign-in screen.
+// device so that the app logs in by itself when it starts (iOS: the
+// keychain; Android: SecretStore.kt, encrypted with a key of Android's
+// keystore). On iOS the system may end the app at any time while it is in
+// background; without this, a notification then opens on the sign-in screen.
+// On Android the core stops with Quit, an update or a restart of the phone:
+// the app then logs in again by itself. Off unless the box is ticked; Log out
+// forgets the password.
 
 /// Whether this platform has the secure store.
-bool get stayLoggedInAvailable => Platform.isIOS;
+bool get stayLoggedInAvailable => Platform.isIOS || Platform.isAndroid;
 
 String _name(String locationId) => 'password.$locationId';
 

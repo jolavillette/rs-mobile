@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_changes.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/ui/gxs/channel_post_screen.dart';
@@ -70,6 +71,16 @@ class _ChannelScreenState extends State<ChannelScreen> {
   /// news: the posts already read stay, the new ones are added, and the
   /// page keeps its place.
   Future<void> _refresh() => _serial(() => _readGroup(keep: true));
+
+  /// Pulled down: the friends online are asked for new posts first.
+  Future<void> _syncAndRefresh() async {
+    final token =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (token != null) {
+      await requestGxsSync(token, [GxsContentKind.channels]);
+    }
+    await _refresh();
+  }
 
   /// Reads the next posts.
   Future<void> _loadMore() {
@@ -217,6 +228,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
               onChanged: () {
                 if (mounted) setState(() {});
               },
+              onUnsubscribe: () => _subscribe(false),
             ),
           ],
           bottom: const TabBar(
@@ -238,7 +250,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
 
   /// Loads older posts as a list nears its end.
   Widget _scrolling(Widget child) => RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: _syncAndRefresh,
         child: NotificationListener<ScrollNotification>(
           onNotification: (scroll) {
             if (scroll.metrics.extentAfter < 600) _loadMore();
@@ -263,7 +275,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
             : '${group.popularity} friends subscribed',
     ];
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: _syncAndRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [

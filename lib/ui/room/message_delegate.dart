@@ -11,6 +11,9 @@ import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/chat_receipts.dart';
+import 'package:retroshare/common/file_link_menu.dart';
+import 'package:retroshare/common/finished_download.dart';
+import 'package:retroshare/common/image_actions.dart';
 import 'package:retroshare/common/nickname_color.dart';
 import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/provider/room.dart';
@@ -461,6 +464,7 @@ class MessageDelegate extends StatelessWidget {
                       ),
                     );
                   },
+                  onLongPress: () => showImageActions(context, decodedBytes),
                   child: isSticker
                       ? SizedBox(width: 180, height: 180, child: image)
                       : image,
@@ -543,10 +547,15 @@ class MessageDelegate extends StatelessWidget {
               ),
             );
             // This builder draws every link that is not a file, so the tap
-            // is handled here: onLinkTap never sees these links.
+            // is handled here: onLinkTap never sees these links. A
+            // RetroShare link (identity, forum, channel, post...) also has a
+            // menu on a long press.
             if (href == null) return link;
             return GestureDetector(
               onTap: () => openMessageLink(context, href),
+              onLongPress: isPageRetroShareLink(href)
+                  ? () => showRetroShareLinkMenu(context, href)
+                  : null,
               child: link,
             );
           },
@@ -687,12 +696,15 @@ class FullScreenPictureViewer extends StatelessWidget {
       body: Stack(
         children: [
           Center(
-            child: InteractiveViewer(
-              minScale: 0.5,
-              maxScale: 4,
-              child: Image.memory(
-                imageBytes,
-                fit: BoxFit.contain,
+            child: GestureDetector(
+              onLongPress: () => showImageActions(context, imageBytes),
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4,
+                child: Image.memory(
+                  imageBytes,
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
           ),
@@ -704,6 +716,18 @@ class FullScreenPictureViewer extends StatelessWidget {
               child: IconButton(
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
                 onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 10,
+            right: 10,
+            child: CircleAvatar(
+              backgroundColor: Colors.black54,
+              child: IconButton(
+                icon: const Icon(Icons.more_vert, color: Colors.white),
+                tooltip: 'Save or copy',
+                onPressed: () => showImageActions(context, imageBytes),
               ),
             ),
           ),
@@ -796,9 +820,12 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
 
         final fileExists = fullPath.isNotEmpty && File(fullPath).existsSync();
 
-        if (downloadStatus == 1 ||
-            downloadStatus == 4 ||
-            (downloadStatus == 0 && fileExists)) {
+        // Complete only while the file is there: deleted (Preferences >
+        // Files), it can be downloaded again.
+        if ((downloadStatus == 1 ||
+                downloadStatus == 4 ||
+                downloadStatus == 0) &&
+            fileExists) {
           final wasCompleted = _isCompleted;
           final wasChecking = _isChecking;
 
@@ -808,7 +835,7 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
               _isDownloading = false;
               _isCompleted = true;
               _localPath = fullPath;
-              _statusText = 'Completed';
+              _statusText = _downloadedText;
             });
           }
           _statusTimer?.cancel();
@@ -865,18 +892,23 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
 
           _startTimer();
         } else {
+          // A failed transfer (FT_STATE_FAILED) may be a finished file the
+          // core forgot; a paused one (FT_STATE_PAUSED) stays paused.
+          if (downloadStatus != 6 && await _foundFinished()) return;
+          final deleted = downloadStatus == 1 || downloadStatus == 4;
           if (mounted) {
             setState(() {
               _isChecking = false;
               _isDownloading = false;
               _isCompleted = false;
-              _statusText = 'Paused/Failed';
+              _statusText = deleted ? '' : 'Paused/Failed';
             });
           }
           _statusTimer?.cancel();
           _statusTimer = null;
         }
       } else {
+        if (await _foundFinished()) return;
         if (mounted) {
           setState(() {
             _isChecking = false;
@@ -891,6 +923,29 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
     } catch (e) {
       debugPrint('Error checking file status: $e');
     }
+  }
+
+  static const _downloadedText = 'Downloaded · long press for more';
+
+  /// The core does not know the file, or its transfer failed: the core
+  /// forgets a finished transfer when it restarts (each update of the app),
+  /// the file is then only in its downloads directory. Found there, the file
+  /// opens instead of being offered for download again.
+  Future<bool> _foundFinished() async {
+    if (!mounted) return false;
+    final token = Provider.of<RoomChatLobby>(context, listen: false).authToken;
+    final path = await findFinishedDownload(token, widget.name, widget.size);
+    if (path == null || !mounted) return false;
+    setState(() {
+      _isChecking = false;
+      _isDownloading = false;
+      _isCompleted = true;
+      _localPath = path;
+      _statusText = _downloadedText;
+    });
+    _statusTimer?.cancel();
+    _statusTimer = null;
+    return true;
   }
 
   void _startTimer() {
@@ -1102,6 +1157,7 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
         children: [
           GestureDetector(
             onTap: _openFile,
+            onLongPress: _showMenu,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minWidth: 160,
@@ -1193,22 +1249,29 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
     final textColor = isDark ? Colors.white : Colors.black87;
     final subTextColor = isDark ? Colors.white70 : Colors.black54;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: cardBgColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildActionButton(theme),
-          const SizedBox(width: 12),
-          Flexible(
-            child: GestureDetector(
-              onTap: _isCompleted ? _openFile : null,
-              behavior: HitTestBehavior.opaque,
+    // A tap opens a downloaded file and offers to download the others; a
+    // long press gives the menu of the link.
+    return GestureDetector(
+      onTap: _isCompleted
+          ? _openFile
+          : (_isDownloading || _isChecking)
+              ? null
+              : _confirmDownload,
+      onLongPress: _isChecking ? null : _showMenu,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: cardBgColor,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildActionButton(theme),
+            const SizedBox(width: 12),
+            Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -1233,24 +1296,36 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
                 ],
               ),
             ),
-          ),
-          if (_isCompleted) ...[
-            if (_isMediaFile(widget.name)) ...[
-              const SizedBox(width: 12),
-              IconButton(
-                icon: const Icon(Icons.photo_library_outlined, size: 20),
-                color: textColor,
-                tooltip: 'Save to Gallery',
-                onPressed: _saveToGallery,
-                constraints: const BoxConstraints(),
-                padding: EdgeInsets.zero,
-              ),
+            if (_isCompleted) ...[
+              if (_isMediaFile(widget.name)) ...[
+                const SizedBox(width: 12),
+                IconButton(
+                  icon: const Icon(Icons.photo_library_outlined, size: 20),
+                  color: textColor,
+                  tooltip: 'Save to Gallery',
+                  onPressed: _saveToGallery,
+                  constraints: const BoxConstraints(),
+                  padding: EdgeInsets.zero,
+                ),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }
+
+  /// Download, Copy link, Share; once downloaded Open, Copy link, Copy file,
+  /// Share.
+  Future<void> _showMenu() => showFileLinkMenu(
+        context,
+        name: widget.name,
+        size: widget.size,
+        hash: widget.hash,
+        path: _isCompleted ? _localPath : null,
+        download: _startDownload,
+        open: _openFile,
+      );
 
   Widget _buildActionButton(ThemeData theme) {
     if (_isChecking) {

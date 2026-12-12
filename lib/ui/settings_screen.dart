@@ -63,8 +63,19 @@ class SettingsScreenState extends State<SettingsScreen> {
                 color: theme.colorScheme.surfaceContainerHighest.withAlpha(50),
                 child: Column(
                   children: [
-                    // The sections of the desktop's Preferences, with
-                    // their names and in their order.
+                    // About first, then the sections of the desktop's
+                    // Preferences, with their names and in their order.
+                    _settingsTile(
+                      context: context,
+                      icon: Icons.info_rounded,
+                      iconBgColor: Colors.grey,
+                      title: 'About',
+                      subtitle: 'Versions and libraries',
+                      onTap: () {
+                        Navigator.pushNamed(context, '/about');
+                      },
+                    ),
+                    _divider(theme),
                     _settingsTile(
                       context: context,
                       icon: Icons.person_rounded,
@@ -84,6 +95,17 @@ class SettingsScreenState extends State<SettingsScreen> {
                       subtitle: 'IP Address, Port, DHT status',
                       onTap: () {
                         Navigator.pushNamed(context, '/network_settings');
+                      },
+                    ),
+                    _divider(theme),
+                    _settingsTile(
+                      context: context,
+                      icon: Icons.folder_rounded,
+                      iconBgColor: Colors.brown,
+                      title: 'Files',
+                      subtitle: 'Download folder, downloaded files',
+                      onTap: () {
+                        Navigator.pushNamed(context, '/files_settings');
                       },
                     ),
                     _divider(theme),
@@ -134,17 +156,6 @@ class SettingsScreenState extends State<SettingsScreen> {
                           context,
                           '/mobile_services_settings',
                         );
-                      },
-                    ),
-                    _divider(theme),
-                    _settingsTile(
-                      context: context,
-                      icon: Icons.info_rounded,
-                      iconBgColor: Colors.grey,
-                      title: 'About',
-                      subtitle: 'Versions and libraries',
-                      onTap: () {
-                        Navigator.pushNamed(context, '/about');
                       },
                     ),
                   ],

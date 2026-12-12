@@ -1,5 +1,6 @@
 package cc.retroshare.retroshare
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -32,9 +33,16 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ExternalLinks.handle(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.decorView.viewTreeObserver.addOnGlobalLayoutListener(keyboardWatch)
         }
+    }
+
+    // singleTop: a link touched elsewhere while the app runs comes here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        ExternalLinks.handle(intent)
     }
 
     override fun onDestroy() {
@@ -92,6 +100,10 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         EnergyLog.registerChannel(flutterEngine, applicationContext)
+        NetworkState.registerChannel(flutterEngine, applicationContext)
+        ImageExport.registerChannel(flutterEngine, applicationContext)
+        DownloadFolder.registerChannel(flutterEngine, applicationContext)
+        ExternalLinks.registerChannel(flutterEngine)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -130,6 +142,20 @@ class MainActivity : FlutterActivity() {
                     // recent apps list.
                     result.success(true)
                     finishAndRemoveTask()
+                }
+                // "Stay logged in on this device": the node's password.
+                "secretSet" -> {
+                    val name = call.argument<String>("name")
+                    val value = call.argument<String>("value")
+                    result.success(name != null && value != null && SecretStore.set(applicationContext, name, value))
+                }
+                "secretGet" -> {
+                    val name = call.argument<String>("name")
+                    result.success(name?.let { SecretStore.get(applicationContext, it) })
+                }
+                "secretDelete" -> {
+                    val name = call.argument<String>("name")
+                    result.success(name != null && SecretStore.delete(applicationContext, name))
                 }
                 else -> result.notImplemented()
             }

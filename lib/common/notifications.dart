@@ -5,12 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:provider/provider.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/main.dart';
 import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
 import 'package:retroshare/provider/subscribed.dart';
 import 'package:retroshare/ui/home/home_screen.dart';
+import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:rxdart/rxdart.dart';
 
 NotificationAppLaunchDetails? notificationAppLaunchDetails;
@@ -72,14 +74,68 @@ Future<void> initializeNotifications() async {
 }
 
 void configureSelectNotificationSubject(BuildContext context) {
-  selectNotificationSubject.stream.listen((String? payload) async {
-    if (payload == null) return;
-    if (payload == '/notification') {
-      navigatorKey.currentState?.pushNamed('/notification');
-    } else {
-      await openChatOfNotification(payload);
+  selectNotificationSubject.stream.listen(openNotificationTarget);
+}
+
+/// What a tapped notification named while the app was not logged in yet,
+/// opened once the home screen shows.
+String? _pendingTarget;
+
+/// Whether the notification that started the app was looked at.
+bool _launchLookedAt = false;
+
+/// Opens what a tapped notification names (its payload):
+/// "/notification" the room invitations, "home" the Home tab (friend
+/// requests), "forum:" or "channel:" with a group id and a post id the post,
+/// else a chat (openChatOfNotification).
+/// Before the login, it waits for the home screen.
+Future<void> openNotificationTarget(String? payload) async {
+  if (payload == null || payload.isEmpty) return;
+  final navigator = navigatorKey.currentState;
+  final context = navigatorKey.currentContext;
+  if (!HomeScreen.isShown || navigator == null || context == null) {
+    _pendingTarget = payload;
+    return;
+  }
+  if (payload == '/notification') {
+    unawaited(navigator.pushNamed('/notification'));
+    return;
+  }
+  if (payload == 'home') {
+    navigator.popUntil(
+      (route) => HomeScreen.isHomeRoute(route) || route.isFirst,
+    );
+    HomeScreen.showHomeTab();
+    return;
+  }
+  final parts = payload.split(':');
+  if (parts.length >= 2 && (parts[0] == 'forum' || parts[0] == 'channel')) {
+    navigator.popUntil(
+      (route) => HomeScreen.isHomeRoute(route) || route.isFirst,
+    );
+    // Opened as its link: the post, or the group when the post is missing.
+    final post = parts.length >= 3 && parts[2].isNotEmpty
+        ? '&msgid=${parts[2]}'
+        : '';
+    openMessageLink(context, 'retroshare://${parts[0]}?id=${parts[1]}$post');
+    return;
+  }
+  await openChatOfNotification(payload);
+}
+
+/// Called when the home screen shows: opens what a notification tapped
+/// before the login named, or the one that started the app.
+void openPendingNotificationTarget() {
+  if (!_launchLookedAt) {
+    _launchLookedAt = true;
+    final launch = notificationAppLaunchDetails;
+    if (launch != null && launch.didNotificationLaunchApp) {
+      _pendingTarget ??= launch.notificationResponse?.payload;
     }
-  });
+  }
+  final target = _pendingTarget;
+  _pendingTarget = null;
+  if (target != null) unawaited(openNotificationTarget(target));
 }
 
 /// Opens what a tapped chat notification names: "room:" and a lobby id,
@@ -99,9 +155,8 @@ Future<void> openChatOfNotification(String target) async {
   final roomChat = Provider.of<RoomChatLobby>(context, listen: false);
   final current =
       Provider.of<Identities>(context, listen: false).currentIdentity;
-  final rooms = Provider.of<ChatLobby>(context, listen: false).subscribedlist;
-  final friends =
-      Provider.of<FriendLocations>(context, listen: false).friendlist;
+  final chatLobby = Provider.of<ChatLobby>(context, listen: false);
+  final friendLocations = Provider.of<FriendLocations>(context, listen: false);
 
   navigator.popUntil(
     (route) => HomeScreen.isHomeRoute(route) || route.isFirst,
@@ -112,10 +167,15 @@ Future<void> openChatOfNotification(String target) async {
   try {
     switch (kind) {
       case 'peer':
-        final peer = friends.firstWhereOrNull(
-          (l) => l.rsPeerId.toLowerCase() == id.toLowerCase(),
-        );
-        if (peer == null) return;
+        // Just after the login the lists are still being read: a few looks.
+        Object? peer;
+        for (var i = 0; peer == null && i < 5; i++) {
+          if (i > 0) await Future<void>.delayed(const Duration(seconds: 2));
+          peer = friendLocations.friendlist.firstWhereOrNull(
+            (l) => l.rsPeerId.toLowerCase() == id.toLowerCase(),
+          );
+        }
+        if (peer is! Location) return;
         roomChat.resetPeerUnreadCount(peer.rsPeerId);
         unawaited(
           navigator.pushNamed('/peer_chat', arguments: {'location': peer}),
@@ -123,11 +183,20 @@ Future<void> openChatOfNotification(String target) async {
       case 'room':
       case 'distant':
         if (current == null) return;
-        final known = kind == 'room'
-            ? rooms.firstWhereOrNull((c) => c.chatId == id)
-            : roomChat.distanceChat[id] ??
-                roomChat.distanceChat.values
-                    .firstWhereOrNull((c) => c.chatId == id);
+        // Just after the login the rooms and chats are still being read: a
+        // few looks, the rooms read again.
+        Chat? known;
+        for (var i = 0; known == null && i < 5; i++) {
+          if (i > 0) {
+            await Future<void>.delayed(const Duration(seconds: 2));
+            if (kind == 'room') await chatLobby.fetchAndUpdate();
+          }
+          known = kind == 'room'
+              ? chatLobby.subscribedlist.firstWhereOrNull((c) => c.chatId == id)
+              : roomChat.distanceChat[id] ??
+                  roomChat.distanceChat.values
+                      .firstWhereOrNull((c) => c.chatId == id);
+        }
         if (known == null) return;
         final chat = await roomChat.getChat(current, known);
         if (chat == null) return;
@@ -172,7 +241,10 @@ Future<void> showChatNotification(
   const platformChannelSpecifics =
       NotificationDetails(android: androidPlatformChannelSpecifics);
   await flutterLocalNotificationsPlugin.show(
-    id: int.tryParse(chatId) ?? 0,
+    // One notification per chat: with the id of the message's peer, every
+    // room and distant chat had 0, each message replaced the one of any
+    // other chat.
+    id: (target ?? chatId).hashCode & 0x7fffffff,
     title: title,
     body: body,
     notificationDetails: platformChannelSpecifics,

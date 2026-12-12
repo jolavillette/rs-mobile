@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/common/file_link_menu.dart';
+import 'package:retroshare/common/finished_download.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
@@ -78,13 +80,16 @@ class _GxsFileTileState extends State<GxsFileTile> {
       if (!mounted) return;
       final info = response['info'];
       if (!_ok(response['retval']) || info is! Map) {
-        _show(_FileState.absent);
+        await _absentOrFinished();
         return;
       }
       final status = _int(info['downloadStatus'], 0);
       final path = _fullPath(info);
-      if (_complete.contains(status) ||
-          (status == 0 && path.isNotEmpty && File(path).existsSync())) {
+      // Complete only while the file is there: deleted (Preferences >
+      // Files), it can be downloaded again.
+      if ((_complete.contains(status) || status == 0) &&
+          path.isNotEmpty &&
+          File(path).existsSync()) {
         _path = path;
         _show(_FileState.complete);
       } else if (_active.contains(status)) {
@@ -94,12 +99,37 @@ class _GxsFileTileState extends State<GxsFileTile> {
         _rate = rate is num ? rate.toDouble() : 0;
         _show(_FileState.downloading);
       } else {
-        _show(_FileState.absent);
+        await _absentOrFinished();
       }
     } catch (error) {
       debugPrint('File ${widget.file.hash}: $error');
     }
   }
+
+  /// Not known to the core: maybe a finished download it forgot.
+  Future<void> _absentOrFinished() async {
+    final path =
+        await findFinishedDownload(_token, widget.file.name, widget.file.size);
+    if (!mounted) return;
+    if (path != null) {
+      _path = path;
+      _show(_FileState.complete);
+    } else {
+      _show(_FileState.absent);
+    }
+  }
+
+  /// Download, Copy link, Share; once downloaded Open, Copy link, Copy file,
+  /// Share.
+  Future<void> _showMenu() => showFileLinkMenu(
+        context,
+        name: widget.file.name,
+        size: widget.file.size,
+        hash: widget.file.hash,
+        path: _state == _FileState.complete ? _path : null,
+        download: _download,
+        open: _openFile,
+      );
 
   /// The file's place on the phone: the core gives its directory, or its
   /// full path.
@@ -238,7 +268,8 @@ class _GxsFileTileState extends State<GxsFileTile> {
               _FileState.downloading =>
                 '${(_progress * 100).toStringAsFixed(2)} % of $size · '
                     '${_rate.toStringAsFixed(2)} kB/s',
-              _FileState.complete => '$size · on this phone',
+              _FileState.complete =>
+                '$size · in RetroShare · long press to save or share',
               _ => size,
             },
             style: TextStyle(fontSize: RsScale.tMeta, color: rs.inkDim),
@@ -268,6 +299,14 @@ class _GxsFileTileState extends State<GxsFileTile> {
             onPressed: _openFile,
           ),
       },
+      // A tap opens a downloaded file and offers to download the others; a
+      // long press gives the menu of the link.
+      onTap: switch (_state) {
+        _FileState.complete => _openFile,
+        _FileState.absent => _confirmDownload,
+        _ => null,
+      },
+      onLongPress: _state == _FileState.unknown ? null : _showMenu,
     );
   }
 }
