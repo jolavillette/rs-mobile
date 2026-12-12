@@ -79,7 +79,13 @@ Future<void> showFileLinkMenu(
     case _FileAction.open:
       await open();
     case _FileAction.showFolder:
-      await _showInFileManager(context, file!);
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await _showInFileManager(context, file!);
+      } catch (error) {
+        debugPrint('Show in file manager: $error');
+        messenger.showSnackBar(SnackBar(content: Text('Failed: $error')));
+      }
     case _FileAction.copyLink:
       await copyRetroShareLink(link, title: name);
     case _FileAction.copyFile:
@@ -171,6 +177,7 @@ Future<void> _showInFileManager(BuildContext context, String path) async {
   }
 
   final opened = await openInFilesApp(folder);
+  debugPrint('Show in file manager: $folder -> $opened');
   if (opened == 'downloads') {
     say('Your file manager opened on Download: the file is in '
         '${folders.label(phone)}.');
