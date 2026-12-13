@@ -341,7 +341,11 @@ class _CircleLinkScreenState extends State<CircleLinkScreen> {
       _text(state, title: true),
       if (action != null)
         Align(alignment: Alignment.centerLeft, child: action),
-      const SizedBox(height: RsScale.s4),
+      const SizedBox(height: RsScale.s3),
+      _text('The forums and channels restricted to this circle reach only its '
+          'members: they appear on this phone once one of your identities is '
+          'a member.'),
+      const SizedBox(height: RsScale.s2),
       if (members.isNotEmpty) ...[
         _text('${members.length} member${members.length == 1 ? '' : 's'}',
             title: true,),
