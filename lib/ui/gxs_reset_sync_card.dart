@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/provider/auth.dart';
 
 /// Reset sync, for Preferences, Forums and channels: the friends send their
-/// whole lists of forums, channels and posts again, and the phone asks for
-/// what it lacks. For a post that does not come.
+/// whole lists of forums, channels, posts, circles and identities again, and
+/// the phone asks for what it lacks. For a post or a circle that does not
+/// come.
 class GxsResetSyncCard extends StatelessWidget {
   const GxsResetSyncCard({super.key});
 
@@ -20,9 +20,9 @@ class GxsResetSyncCard extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Reset sync?'),
         content: const Text(
-          'The friends online send their whole lists of forums, channels '
-          'and posts again, and the phone asks for what it lacks. It uses '
-          'more data than a usual sync, on mobile data too.',
+          'The friends online send their whole lists of forums, channels, '
+          'posts, circles and identities again, and the phone asks for what '
+          'it lacks. It uses more data than a usual sync, on mobile data too.',
         ),
         actions: [
           TextButton(
@@ -37,7 +37,7 @@ class GxsResetSyncCard extends StatelessWidget {
       ),
     );
     if (confirmed != true) return;
-    final done = await resetGxsSync(token, GxsContentKind.values);
+    final done = await resetAllSync(token);
     messenger.showSnackBar(
       SnackBar(
         content: Text(
@@ -68,8 +68,8 @@ class GxsResetSyncCard extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
         subtitle: const Text(
-          'The friends send their whole lists of forums, channels and posts '
-          'again: for a post that does not come.',
+          'The friends send their whole lists of forums, channels, circles '
+          'and identities again: for a post or a circle that does not come.',
         ),
         onTap: () => _reset(context),
       ),
