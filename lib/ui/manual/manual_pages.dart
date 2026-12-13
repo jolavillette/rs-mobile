@@ -111,6 +111,11 @@ identities your node knows of, met in chat rooms, forums and channels.
 - **Add to contacts** keeps an identity in your contacts.
 - **Start chat** opens a distant chat with an identity: an encrypted
   conversation through the network, without being friends.
+- **Circles**, beside the identities, lists the circles your friends sent
+  and what your identity is in each. **Sync**, above the list, or pulling
+  the list down asks the friends online for their circles at once. A circle
+  you are invited to opens with **Accept**. One that does not come: Reset
+  sync in Preferences, Forums and channels.
 ''',
   'chats': '''
 # Chat
@@ -214,9 +219,9 @@ the largest file downloaded this way (200 MB at first) and whether the
 files wait for Wi-Fi (on at first).
 
 **Reset sync**, in Preferences, Forums and channels, makes the friends
-online send their whole lists of forums, channels and posts again, and the
-phone asks for what it lacks: for a post that does not come. It uses more
-data than a usual sync.
+online send their whole lists of forums, channels, posts, circles and
+identities again, and the phone asks for what it lacks: for a post or a
+circle that does not come. It uses more data than a usual sync.
 ''',
   'homes': '''
 # Bases
