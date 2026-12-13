@@ -105,7 +105,21 @@ const switchableServices = <MobileService>[
         'RhizoLink ID stays unverified, since its key comes through this '
         "service. The friends' version is no longer shown.",
   ),
+  MobileService(
+    RsServiceTypes.circles,
+    'Circles',
+    "Synchronizes your friends' circles, and your membership requests.",
+    offWarning: 'Without it this phone no longer gets the circles of your '
+        'friends: circle links do not open, the Circles page of People stays '
+        'empty, and the forums and channels restricted to a circle never '
+        'reach this phone, even when you are a member.',
+  ),
 ];
+
+/// Services that were off unless turned on, and are now on by default: the
+/// app turns each one on once, at the first login after the change; from then
+/// on the user's choice in Permissions holds (the core remembers it).
+const _onByDefaultSince = <int>{RsServiceTypes.circles};
 
 /// The optional services the app has a page for: off like the others until
 /// the user turns them on, in Permissions or from their page.
@@ -131,11 +145,6 @@ const optionalServices = <MobileService>[
     RsServiceTypes.boards,
     'Boards',
     "Synchronizes your friends' boards.",
-  ),
-  MobileService(
-    RsServiceTypes.circles,
-    'Circles',
-    "Synchronizes your friends' circles.",
   ),
   MobileService(
     RsServiceTypes.calendar,
@@ -197,11 +206,13 @@ Future<void> setOptedIn(String locationId, int type, bool on) async {
   );
 }
 
-/// Turns off every optional service the user did not turn on in the app.
-/// Called at each login: a service turned on another way (the web UI for
-/// instance) goes off again. Errors are logged, never thrown: the login must
-/// not fail on them.
+/// Turns off every optional service the user did not turn on in the app, and
+/// turns on, once, the services that became on by default. Called at each
+/// login: an optional service turned on another way (the web UI for instance)
+/// goes off again. Errors are logged, never thrown: the login must not fail on
+/// them.
 Future<void> turnOffOptionalServices(AuthToken token, String locationId) async {
+  await _turnOnNewDefaults(token, locationId);
   final optedIn = await optedInServices(locationId);
   for (final service in optionalServices) {
     if (optedIn.contains(service.type)) continue;
@@ -220,6 +231,32 @@ Future<void> turnOffOptionalServices(AuthToken token, String locationId) async {
       );
     } catch (error) {
       debugPrint('Mobile services: cannot turn ${service.name} off: $error');
+    }
+  }
+}
+
+Future<void> _turnOnNewDefaults(AuthToken token, String locationId) async {
+  final prefs = await SharedPreferences.getInstance();
+  for (final service in switchableServices) {
+    if (!_onByDefaultSince.contains(service.type)) continue;
+    final key = 'service_on_by_default_${service.type}_$locationId';
+    if (prefs.getBool(key) ?? false) continue;
+    try {
+      final permissions =
+          await RsServiceControl.getServicePermissions(service.fullId, token);
+      if (isServiceKnown(permissions, service) && !isServiceOn(permissions)) {
+        final done =
+            await RsServiceControl.setServiceEnabled(service.fullId, true, token);
+        debugPrint(
+          done
+              ? 'Mobile services: ${service.name} turned on (now on by default)'
+              : 'Mobile services: the core did not turn ${service.name} on',
+        );
+        if (!done) continue; // tried again at the next login
+      }
+      await prefs.setBool(key, true);
+    } catch (error) {
+      debugPrint('Mobile services: cannot turn ${service.name} on: $error');
     }
   }
 }
