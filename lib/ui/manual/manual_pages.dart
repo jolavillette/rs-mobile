@@ -326,6 +326,10 @@ groups:
   versions with your friends. Turned off, the phone no longer learns its
   friends' new addresses nor tells them its own, a friend added with a short
   ID stays unverified, and the friends' versions are no longer shown.
+  **Circles** brings your friends' circles and your membership requests.
+  Turned off, circle links do not open, the Circles page of People stays
+  empty, and the forums and channels restricted to a circle never reach the
+  phone.
 - **Off unless you turn them on**: **Forums** and **Channels**. The app shows
   them, but keeping them up to date uses processor, data, battery and
   storage. They stay off until you turn them on, here or from their page.
