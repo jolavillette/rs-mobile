@@ -73,7 +73,9 @@ class GxsGroup {
         subscribeFlags = _int(meta['mSubscribeFlags']),
         lastPost = _int(meta['mLastPost']),
         visiblePosts = _int(meta['mVisibleMsgCount']),
-        popularity = _int(meta['mPop']);
+        popularity = _int(meta['mPop']),
+        circleId = _str(meta['mCircleId']),
+        circleType = _int(meta['mCircleType']);
 
   final String id;
   final String name;
@@ -85,6 +87,17 @@ class GxsGroup {
 
   /// How many of this node's friends follow it.
   final int popularity;
+
+  /// The circle the group is restricted to, an id of zeros when none, and
+  /// the kind of restriction (GXS_CIRCLE_TYPE_*: 1 public, 2 a circle of
+  /// identities, 3 the friend nodes of its author, 5 a circle of identities
+  /// its author's own).
+  final String circleId;
+  final int circleType;
+
+  /// Restricted to a circle of identities: only its members get the posts.
+  bool get restrictedToCircle =>
+      (circleType == 2 || circleType == 5) && !_isNullId(circleId);
 
   bool get subscribed =>
       subscribeFlags & (_subscribeSubscribed | _subscribeAdmin) != 0;

@@ -354,6 +354,7 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
           description: _description,
           busy: _busy,
           onSubscribe: _subscribe,
+          group: widget.group,
         ),
         const Divider(height: 1),
       ] else if (!_subscribed)
