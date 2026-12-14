@@ -90,9 +90,7 @@ class InstalledApp {
       return InstalledApp(
         packageName: '${info['packageName'] ?? ''}',
         lastUpdateTime: (_int(info['lastUpdateTime']) ?? 0) ~/ 1000,
-        abis: [
-          for (final a in (info['abis'] as List?) ?? const []) '$a',
-        ],
+        abis: [for (final a in (info['abis'] as List?) ?? const []) '$a'],
         canInstall: info['canInstall'] == true,
       );
     } catch (e) {
@@ -208,45 +206,56 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
     authToken: token,
     params: {'channelId': channelId},
   );
-  final metas = [
-    for (final m in (summaries['summaries'] as List?) ?? const [])
-      if (m is Map) m,
-  ]..sort(
-      (a, b) => (_int(b['mPublishTs']) ?? 0).compareTo(_int(a['mPublishTs']) ?? 0),
-    );
-  // The newest posts only: the channel also holds other platforms.
-  final ids = [for (final m in metas.take(20)) '${m['mMsgId']}'];
-  if (ids.isEmpty) return UpdateCheck(UpdateState.upToDate);
+  final metas =
+      [
+        for (final m in (summaries['summaries'] as List?) ?? const [])
+          if (m is Map) m,
+      ]..sort(
+        (a, b) =>
+            (_int(b['mPublishTs']) ?? 0).compareTo(_int(a['mPublishTs']) ?? 0),
+      );
+  if (metas.isEmpty) return UpdateCheck(UpdateState.upToDate);
 
-  final content = await rsApiCall(
-    '/rsGxsChannels/getChannelContent',
-    authToken: token,
-    params: {'channelId': channelId, 'contentsIds': ids},
-  );
-  final posts = [
-    for (final p in (content['posts'] as List?) ?? const [])
-      if (p is Map) p,
-  ]..sort(
-      (a, b) => (_int((b['mMeta'] as Map?)?['mPublishTs']) ?? 0)
-          .compareTo(_int((a['mMeta'] as Map?)?['mPublishTs']) ?? 0),
-    );
-
-  // The APKs of this app, newest post first.
+  // The APKs of this app, newest post first. The channel also holds the
+  // desktop packages (several posts per build), so the newest APK can be far
+  // down: read the posts 20 at a time, newest first, until this app's APKs
+  // show up (at most the 400 newest posts).
   final mine = <(Map, Map, String)>[];
-  for (final post in posts) {
-    final header = _header('${post['mMsg'] ?? ''}');
-    if (header['platform'] != 'android' ||
-        header['package'] != app.packageName ||
-        !app.abis.contains(header['abi'])) {
-      continue;
+  for (
+    var start = 0;
+    start < metas.length && start < 400 && mine.isEmpty;
+    start += 20
+  ) {
+    final ids = [for (final m in metas.skip(start).take(20)) '${m['mMsgId']}'];
+    final content = await rsApiCall(
+      '/rsGxsChannels/getChannelContent',
+      authToken: token,
+      params: {'channelId': channelId, 'contentsIds': ids},
+    );
+    final posts =
+        [
+          for (final p in (content['posts'] as List?) ?? const [])
+            if (p is Map) p,
+        ]..sort(
+          (a, b) => (_int((b['mMeta'] as Map?)?['mPublishTs']) ?? 0).compareTo(
+            _int((a['mMeta'] as Map?)?['mPublishTs']) ?? 0,
+          ),
+        );
+    for (final post in posts) {
+      final header = _header('${post['mMsg'] ?? ''}');
+      if (header['platform'] != 'android' ||
+          header['package'] != app.packageName ||
+          !app.abis.contains(header['abi'])) {
+        continue;
+      }
+      final file = [
+        for (final f in (post['mFiles'] as List?) ?? const [])
+          if (f is Map && '${f['mName']}'.endsWith('.apk')) f,
+      ].firstOrNull;
+      final version = header['version'] ?? '';
+      if (file == null || version.isEmpty) continue;
+      mine.add((post, file, version));
     }
-    final file = [
-      for (final f in (post['mFiles'] as List?) ?? const [])
-        if (f is Map && '${f['mName']}'.endsWith('.apk')) f,
-    ].firstOrNull;
-    final version = header['version'] ?? '';
-    if (file == null || version.isEmpty) continue;
-    mine.add((post, file, version));
   }
   if (mine.isEmpty) return UpdateCheck(UpdateState.upToDate);
 
@@ -369,7 +378,9 @@ String _fullPath(Map info, String name) {
   final path = info['path'] is String ? info['path'] as String : '';
   // A complete file has its full path, whose name may differ from the one
   // asked for ("name (1).ext" when a file of that name was there).
-  if (path.isEmpty || path.endsWith(name) || FileSystemEntity.isFileSync(path)) {
+  if (path.isEmpty ||
+      path.endsWith(name) ||
+      FileSystemEntity.isFileSync(path)) {
     return path;
   }
   return path.endsWith('/') ? '$path$name' : '$path/$name';
