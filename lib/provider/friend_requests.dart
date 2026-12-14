@@ -168,9 +168,8 @@ class FriendRequests extends ChangeNotifier {
     try {
       await flutterLocalNotificationsPlugin.show(
         id: request.sslId.hashCode,
-        title: 'Friend request',
-        body: '${describe(request)} wants to be your friend. '
-            'Open Home to accept or refuse.',
+        title: 'Friend request: ${describe(request)}',
+        body: 'Wants to be your friend. Open Home to accept or refuse.',
         notificationDetails: const NotificationDetails(android: android),
         // A tap opens Home, where the request is.
         payload: 'home',

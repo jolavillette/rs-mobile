@@ -182,8 +182,10 @@ class PostNotifier {
     try {
       await flutterLocalNotificationsPlugin.show(
         id: groupId.hashCode & 0x7fffffff,
-        title: name.isEmpty ? 'New post in a ${kind.noun}' : name,
-        body: postTitle.isEmpty ? 'New post in this ${kind.noun}' : postTitle,
+        // "Forum: <name>" or "Channel: <name>", the post's title below.
+        title: '${kind.noun[0].toUpperCase()}${kind.noun.substring(1)}: '
+            '${name.isEmpty ? 'new post' : name}',
+        body: postTitle.isEmpty ? 'New post' : postTitle,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             _channel,
