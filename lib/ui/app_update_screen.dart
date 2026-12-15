@@ -22,11 +22,28 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
   bool _installing = false;
   double? _progress;
   String? _status;
+  StreamSubscription<String>? _failures;
 
   @override
   void initState() {
     super.initState();
+    // Update comes back only when the installer refused the APK or the user
+    // cancelled it; once it has the APK, the app is about to be replaced.
+    _failures = installFailures.listen((message) {
+      if (mounted) {
+        setState(() {
+          _installing = false;
+          _status = message.isEmpty ? 'Not installed.' : 'Not installed: $message';
+        });
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _failures?.cancel();
+    super.dispose();
   }
 
   Future<void> _setAuto(bool on) async {
@@ -111,9 +128,12 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       await installUpdate(path);
     } catch (e) {
       debugPrint('Updates: $e');
-      if (mounted) setState(() => _status = 'Not installed.');
-    } finally {
-      if (mounted) setState(() => _installing = false);
+      if (mounted) {
+        setState(() {
+          _installing = false;
+          _status = 'Not installed.';
+        });
+      }
     }
   }
 

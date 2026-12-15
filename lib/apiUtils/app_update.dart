@@ -400,8 +400,27 @@ Future<bool> ensureCanInstall() async {
 /// unless it lets this app update itself silently (Android 12 and later,
 /// once this app installed itself). The app stops when the new version
 /// replaces it.
+/// Hands the APK to Android's installer: done once the installer has it, not
+/// once it is installed (the app is then replaced, or [installFailures] says
+/// why not).
 Future<void> installUpdate(String path) =>
     _platform.invokeMethod<void>('install', {'path': path});
+
+final _installFailures = StreamController<String>.broadcast();
+bool _installFailuresWired = false;
+
+/// The installer's refusals and cancellations, with Android's message.
+Stream<String> get installFailures {
+  if (!_installFailuresWired) {
+    _installFailuresWired = true;
+    _platform.setMethodCallHandler((call) async {
+      if (call.method == 'installFailed') {
+        _installFailures.add(call.arguments as String? ?? '');
+      }
+    });
+  }
+  return _installFailures.stream;
+}
 
 const _autoKey = 'app_update_auto';
 
