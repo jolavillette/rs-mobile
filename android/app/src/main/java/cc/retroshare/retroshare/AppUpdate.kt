@@ -158,6 +158,12 @@ class AppUpdateReceiver : BroadcastReceiver() {
         when (intent.action) {
             AppUpdate.ACTION_STATUS -> {
                 val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    AppUpdate.installFailed(
+                        intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                            ?: "Android refused the APK (status $status).",
+                    )
+                }
                 if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     @Suppress("DEPRECATION")
                     val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -176,7 +182,6 @@ class AppUpdateReceiver : BroadcastReceiver() {
                 } else if (status != PackageInstaller.STATUS_SUCCESS) {
                     val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                     Log.w("AppUpdate", "install status $status: $message")
-                    AppUpdate.installFailed(message ?: "Android refused the APK (status $status).")
                     AppUpdate.notify(context, "Update not installed", message ?: "Android refused the APK (status $status).")
                 }
             }
