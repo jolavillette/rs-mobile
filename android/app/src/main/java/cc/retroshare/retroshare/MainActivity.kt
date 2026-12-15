@@ -66,7 +66,7 @@ class MainActivity : FlutterActivity() {
                     // Quit, once the service has stopped: the app leaves the
                     // recent apps list.
                     result.success(true)
-                    finishAndRemoveTask()
+                    finishAndRemoveTaskWhenCoreGone()
                 }
                 else -> result.notImplemented()
             }
