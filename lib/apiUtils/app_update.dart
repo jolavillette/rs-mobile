@@ -180,6 +180,7 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
   if (app == null || channelId == null) {
     return UpdateCheck(UpdateState.unsupported);
   }
+  await _removeInstalledUpdateApks(token);
 
   final info = await rsApiCall(
     '/rsGxsChannels/getChannelsInfo',
@@ -288,6 +289,40 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
     ),
     version,
   );
+}
+
+/// Removes from the core's download directory the update APKs of this
+/// version and older: the channel's auto download keeps every APK posted
+/// (150 MB each, several builds a day). Newer ones wait for the user's tap
+/// and stay. The APKs are told by their names, which carry the version:
+/// "...-<app commits>-g<commit>-lib-<lib commits>-g<commit>-...android...apk".
+Future<void> _removeInstalledUpdateApks(AuthToken token) async {
+  if (ownVersion.isEmpty) return;
+  try {
+    final dir = (await rsApiCall(
+      '/rsFiles/getDownloadDirectory',
+      authToken: token,
+    ))['retval'];
+    if (dir is! String || dir.isEmpty) return;
+    final pattern = RegExp(
+      r'-(\d+-g[0-9a-f]+)-lib-(\d+-g[0-9a-f]+)-[^/]*android[^/]*\.apk$',
+    );
+    for (final entity in Directory(dir).listSync()) {
+      if (entity is! File) continue;
+      final match = pattern.firstMatch(entity.path);
+      if (match == null) continue;
+      final version = '${match.group(1)} lib ${match.group(2)}';
+      if (_countsAbove(version, ownVersion)) continue;
+      try {
+        entity.deleteSync();
+        debugPrint('App update: removed ${entity.path}');
+      } catch (e) {
+        debugPrint('App update: cannot remove ${entity.path}: $e');
+      }
+    }
+  } catch (e) {
+    debugPrint('App update: cleaning the downloaded APKs: $e');
+  }
 }
 
 /// Whether version [a] ("<app commits>-g<commit> lib <lib commits>-g<commit>")
