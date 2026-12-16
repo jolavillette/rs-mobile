@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -56,6 +57,9 @@ const int _subscribed = 0x04;
 
 const _attemptedKey = 'app_update_attempted_post';
 const _askedKey = 'app_update_asked_permission_post';
+// The APKs the updates asked the core for, one JSON object each: hash, name,
+// version, and path once complete. Only these files are ever removed.
+const _downloadedKey = 'app_update_downloaded_apks';
 
 /// The Android notification channel of the updates; AppUpdate.kt uses it too
 /// for the notification that follows an update.
@@ -291,38 +295,96 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
   );
 }
 
-/// Removes from the core's download directory the update APKs of this
-/// version and older: the channel's auto download keeps every APK posted
-/// (150 MB each, several builds a day). Newer ones wait for the user's tap
-/// and stay. The APKs are told by their names, which carry the version:
-/// "...-<app commits>-g<commit>-lib-<lib commits>-g<commit>-...android...apk".
+/// Removes the APKs the updates downloaded themselves, once this version or
+/// a newer one is installed (150 MB each, several builds a day). Newer ones
+/// wait for the user's tap and stay. Only the files [downloadUpdate] asked
+/// the core for are removed, never a file told by its name: an APK the user
+/// downloaded from a chat, a forum or a channel stays.
 Future<void> _removeInstalledUpdateApks(AuthToken token) async {
   if (ownVersion.isEmpty) return;
   try {
-    final dir = (await rsApiCall(
-      '/rsFiles/getDownloadDirectory',
-      authToken: token,
-    ))['retval'];
-    if (dir is! String || dir.isEmpty) return;
-    final pattern = RegExp(
-      r'-(\d+-g[0-9a-f]+)-lib-(\d+-g[0-9a-f]+)-[^/]*android[^/]*\.apk$',
-    );
-    for (final entity in Directory(dir).listSync()) {
-      if (entity is! File) continue;
-      final match = pattern.firstMatch(entity.path);
-      if (match == null) continue;
-      final version = '${match.group(1)} lib ${match.group(2)}';
-      if (_countsAbove(version, ownVersion)) continue;
-      try {
-        entity.deleteSync();
-        debugPrint('App update: removed ${entity.path}');
-      } catch (e) {
-        debugPrint('App update: cannot remove ${entity.path}: $e');
+    final prefs = await SharedPreferences.getInstance();
+    final done = <String>{};
+    for (final entry in _downloadedApks(prefs)) {
+      final hash = '${entry['hash'] ?? ''}';
+      if (_countsAbove('${entry['version'] ?? ''}', ownVersion)) continue;
+      var path = '${entry['path'] ?? ''}';
+      if (path.isEmpty) {
+        // Not seen complete: the core says where it is, once complete.
+        final info = await _fileDetails(token, hash);
+        if (info == null) {
+          done.add(hash);
+          continue;
+        }
+        if (!_complete.contains(_int(info['downloadStatus']))) continue;
+        path = _fullPath(info, '${entry['name'] ?? ''}');
       }
+      final file = File(path);
+      if (path.isEmpty || !file.existsSync()) {
+        // Deleted or moved by the user since.
+        done.add(hash);
+        continue;
+      }
+      try {
+        file.deleteSync();
+        done.add(hash);
+        debugPrint('App update: removed $path');
+      } catch (e) {
+        debugPrint('App update: cannot remove $path: $e');
+      }
+    }
+    if (done.isNotEmpty) {
+      await _setDownloadedApks(prefs, [
+        for (final entry in _downloadedApks(prefs))
+          if (!done.contains('${entry['hash'] ?? ''}')) entry,
+      ]);
     }
   } catch (e) {
     debugPrint('App update: cleaning the downloaded APKs: $e');
   }
+}
+
+List<Map<String, Object?>> _downloadedApks(SharedPreferences prefs) {
+  final entries = <Map<String, Object?>>[];
+  for (final text in prefs.getStringList(_downloadedKey) ?? const <String>[]) {
+    try {
+      final entry = jsonDecode(text);
+      if (entry is Map<String, Object?>) entries.add(entry);
+    } catch (e) {
+      debugPrint('App update: unreadable downloaded APK entry: $e');
+    }
+  }
+  return entries;
+}
+
+Future<void> _setDownloadedApks(
+  SharedPreferences prefs,
+  List<Map<String, Object?>> entries,
+) =>
+    prefs.setStringList(_downloadedKey, [
+      for (final entry in entries) jsonEncode(entry),
+    ]);
+
+/// Notes that the updates asked the core for the APK of [update]; with
+/// [path], where the complete file is.
+Future<void> _noteDownloadedApk(AppUpdate update, {String? path}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final entries = _downloadedApks(prefs);
+  final entry = entries.where((e) => e['hash'] == update.hash).firstOrNull;
+  if (entry == null) {
+    // Only a file the updates asked for: the path alone is not enough.
+    if (path != null) return;
+    entries.add({
+      'hash': update.hash,
+      'name': update.fileName,
+      'version': update.version,
+    });
+  } else if (path != null) {
+    entry['path'] = path;
+  } else {
+    return;
+  }
+  await _setDownloadedApks(prefs, entries);
 }
 
 /// Whether version [a] ("<app commits>-g<commit> lib <lib commits>-g<commit>")
@@ -368,6 +430,9 @@ Future<String> downloadUpdate(
       // The core also says no for a file it already has.
       final again = await _fileDetails(token, update.hash);
       if (again == null) throw Exception('the core refused the download');
+    } else {
+      // This download is the updates' own: removed once installed.
+      await _noteDownloadedApk(update);
     }
   }
 
@@ -379,6 +444,9 @@ Future<String> downloadUpdate(
       final path = _fullPath(info, update.fileName);
       if (_complete.contains(status) ||
           (status == 0 && path.isNotEmpty && File(path).existsSync())) {
+        if (_complete.contains(status)) {
+          await _noteDownloadedApk(update, path: path);
+        }
         onProgress?.call(1);
         return path;
       }
