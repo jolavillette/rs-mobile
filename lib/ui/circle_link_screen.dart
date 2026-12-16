@@ -97,13 +97,18 @@ class _CircleLinkScreenState extends State<CircleLinkScreen> {
         setState(() => _state = _State.notFound);
         return;
       }
-      final names = <String>[];
-      for (final id in _ids(details['mAllowedGxsIds']).take(30)) {
-        final found = await getIdDetails(id, token);
-        names.add(found.item1 && (found.item2.name ?? '').isNotEmpty
-            ? found.item2.name!
-            : id,);
-      }
+      // Asked all at once: getIdDetails waits up to 2 s for each member the
+      // core does not know, who is then shown by the id.
+      final ids = _ids(details['mAllowedGxsIds']).take(30).toList();
+      final found = await Future.wait([
+        for (final id in ids) getIdDetails(id, token),
+      ]);
+      final names = [
+        for (var i = 0; i < ids.length; i++)
+          found[i].item1 && (found[i].item2.name ?? '').isNotEmpty
+              ? found[i].item2.name!
+              : ids[i],
+      ];
       if (!mounted) return;
       setState(() {
         _details = details!;
