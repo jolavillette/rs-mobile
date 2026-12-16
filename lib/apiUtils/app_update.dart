@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -184,7 +186,7 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
   if (app == null || channelId == null) {
     return UpdateCheck(UpdateState.unsupported);
   }
-  await _removeInstalledUpdateApks(token);
+  await _removeInstalledUpdateApks(token, channelId, app.packageName);
 
   final info = await rsApiCall(
     '/rsGxsChannels/getChannelsInfo',
@@ -295,12 +297,18 @@ Future<UpdateCheck> checkForUpdate(AuthToken token) async {
   );
 }
 
-/// Removes the APKs the updates downloaded themselves, once this version or
-/// a newer one is installed (150 MB each, several builds a day). Newer ones
-/// wait for the user's tap and stay. Only the files [downloadUpdate] asked
-/// the core for are removed, never a file told by its name: an APK the user
-/// downloaded from a chat, a forum or a channel stays.
-Future<void> _removeInstalledUpdateApks(AuthToken token) async {
+/// Removes the update APKs of this version and older once it is installed
+/// (150 MB each, several builds a day); newer ones wait for the user's tap
+/// and stay. Two kinds, never a file told by its name: the files
+/// [downloadUpdate] asked the core for, and the files of the core's download
+/// folder whose hash is an APK of this app posted in the updates channel
+/// [channelId] (its auto download, a tap on the post). An APK of a chat, a
+/// forum or another channel stays.
+Future<void> _removeInstalledUpdateApks(
+  AuthToken token,
+  String channelId,
+  String packageName,
+) async {
   if (ownVersion.isEmpty) return;
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -342,6 +350,121 @@ Future<void> _removeInstalledUpdateApks(AuthToken token) async {
   } catch (e) {
     debugPrint('App update: cleaning the downloaded APKs: $e');
   }
+
+  try {
+    final apks = await _channelApks(token, channelId, packageName);
+    if (apks.isEmpty) return;
+    final sizes = {for (final apk in apks.values) apk.size};
+    final dir = (await rsApiCall(
+      '/rsFiles/getDownloadDirectory',
+      authToken: token,
+    ))['retval'];
+    if (dir is! String || dir.isEmpty || !Directory(dir).existsSync()) return;
+    for (final entity in Directory(dir).listSync()) {
+      // A file of the size of one of the channel's APKs is hashed (SHA-1,
+      // the RetroShare file hash) and compared with the posts' hashes.
+      if (entity is! File || !sizes.contains(entity.lengthSync())) continue;
+      final apk = apks[await _hashOf(entity)];
+      if (apk == null || _countsAbove(apk.version, ownVersion)) continue;
+      try {
+        entity.deleteSync();
+        _hashes.remove(entity.path);
+        debugPrint('App update: removed ${entity.path} (updates channel)');
+      } catch (e) {
+        debugPrint('App update: cannot remove ${entity.path}: $e');
+      }
+    }
+  } catch (e) {
+    debugPrint("App update: cleaning the channel's APKs: $e");
+  }
+}
+
+/// The APKs of the posts of the updates channel, by post id. A post does
+/// not change: each one is read once per run.
+final Map<String, List<({String hash, String version, int size})>>
+    _postApks = {};
+
+/// The APKs of [packageName] posted in the channel [channelId] (its 400
+/// newest posts), by hash, as the core gives the posts.
+Future<Map<String, ({String version, int size})>> _channelApks(
+  AuthToken token,
+  String channelId,
+  String packageName,
+) async {
+  final summaries = await rsApiCall(
+    '/rsGxsChannels/getContentSummaries',
+    authToken: token,
+    params: {'channelId': channelId},
+  );
+  final metas =
+      [
+        for (final m in (summaries['summaries'] as List?) ?? const [])
+          if (m is Map) m,
+      ]..sort(
+        (a, b) =>
+            (_int(b['mPublishTs']) ?? 0).compareTo(_int(a['mPublishTs']) ?? 0),
+      );
+  final ids = [for (final m in metas.take(400)) '${m['mMsgId']}'];
+  final unread = [
+    for (final id in ids)
+      if (!_postApks.containsKey(id)) id,
+  ];
+  for (var start = 0; start < unread.length; start += 20) {
+    final content = await rsApiCall(
+      '/rsGxsChannels/getChannelContent',
+      authToken: token,
+      params: {
+        'channelId': channelId,
+        'contentsIds': unread.skip(start).take(20).toList(),
+      },
+    );
+    for (final post in (content['posts'] as List?) ?? const []) {
+      if (post is! Map) continue;
+      final id = '${(post['mMeta'] as Map?)?['mMsgId']}';
+      final header = _header('${post['mMsg'] ?? ''}');
+      final version = header['version'] ?? '';
+      _postApks[id] = header['platform'] != 'android' ||
+              header['package'] != packageName ||
+              version.isEmpty
+          ? const []
+          : [
+              for (final f in (post['mFiles'] as List?) ?? const [])
+                if (f is Map && '${f['mName']}'.endsWith('.apk'))
+                  (
+                    hash: '${f['mHash']}'.toLowerCase(),
+                    version: version,
+                    size: _int(f['mSize']) ?? -1,
+                  ),
+            ];
+    }
+  }
+  return {
+    for (final id in ids)
+      for (final apk in _postApks[id] ?? const [])
+        apk.hash: (version: apk.version, size: apk.size),
+  };
+}
+
+/// The SHA-1 of the files already hashed, by path, with the size and time
+/// they had then.
+final Map<String, ({int size, DateTime modified, String hash})> _hashes = {};
+
+/// The SHA-1 of [file], in hexadecimal, computed out of the interface's
+/// thread (150 MB take seconds), once per version of the file.
+Future<String> _hashOf(File file) async {
+  final stat = file.statSync();
+  final known = _hashes[file.path];
+  if (known != null &&
+      known.size == stat.size &&
+      known.modified == stat.modified) {
+    return known.hash;
+  }
+  final path = file.path;
+  final hash = await Isolate.run(
+    () async => (await sha1.bind(File(path).openRead()).first).toString(),
+  );
+  _hashes[path] = (size: stat.size, modified: stat.modified, hash: hash);
+  return hash;
 }
 
 List<Map<String, Object?>> _downloadedApks(SharedPreferences prefs) {
