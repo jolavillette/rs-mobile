@@ -246,12 +246,14 @@ Future<void> showChatNotification(
   );
   const platformChannelSpecifics =
       NotificationDetails(android: androidPlatformChannelSpecifics);
+  // The title starts with what the notification is about, the details follow.
+  final what = (target ?? '').startsWith('room:') ? 'Chatroom' : 'Chat';
   await flutterLocalNotificationsPlugin.show(
     // One notification per chat: with the id of the message's peer, every
     // room and distant chat had 0, each message replaced the one of any
     // other chat.
     id: (target ?? chatId).hashCode & 0x7fffffff,
-    title: title,
+    title: '$what: $title',
     body: body,
     notificationDetails: platformChannelSpecifics,
     payload: target ?? chatId,
@@ -278,8 +280,8 @@ Future<void> showLobbyInviteNotification(
   
   await flutterLocalNotificationsPlugin.show(
     id: lobbyId.hashCode,
-    title: 'New Chat Room Invite',
-    body: '$senderName invited you to join "$lobbyName"',
+    title: 'Chatroom invitation: $lobbyName',
+    body: '$senderName invited you to join it',
     notificationDetails: platformChannelSpecifics,
     payload: '/notification', // Navigate to notifications screen on tap
   );

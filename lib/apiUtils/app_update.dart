@@ -527,7 +527,7 @@ class AppUpdateWatch {
         if (prefs.getString(_askedKey) != update.postId) {
           await prefs.setString(_askedKey, update.postId);
           await _notify(
-            '${update.version} available',
+            'Update: ${update.version} available',
             'Android must allow this app to install apps: open Updates.',
           );
         }
@@ -538,7 +538,7 @@ class AppUpdateWatch {
       // Installing closes the app: the user does it from Updates when he
       // wants. The notification only opens that page.
       await _notify(
-        '${update.version} available',
+        'Update: ${update.version} available',
         'Downloaded. Install it from Updates when you want.',
       );
     } catch (e) {

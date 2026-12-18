@@ -118,6 +118,15 @@ class RetroShareServiceAndroid : RsService() {
             .setContentText("Connected to your friends.")
             .setSmallIcon(R.drawable.ic_stat_retroshare)
             .setPriority(NotificationCompat.PRIORITY_MIN)
+            // A tap opens the app.
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this, 0,
+                    Intent(this, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
             .setSilent(true)
             .setOngoing(false)
             .setShowWhen(false)
