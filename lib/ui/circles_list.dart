@@ -42,13 +42,24 @@ enum _Standing {
 }
 
 class _Circle {
-  _Circle(this.id, this.name, this.type, this.standing, this.members);
+  _Circle(
+    this.id,
+    this.name,
+    this.type,
+    this.standing,
+    this.members, {
+    this.detailed = true,
+  });
 
   final String id;
   final String name;
   final int type;
   final _Standing standing;
   final int members;
+
+  /// False when the core gave no details: it answers so while it loads the
+  /// circle into its cache.
+  final bool detailed;
 }
 
 // Subscription flags of an identity in a circle (rsgxscircles.h).
@@ -71,6 +82,14 @@ class _CirclesListState extends State<CirclesList> {
   List<_Circle> _circles = const [];
   final List<Timer> _reloads = [];
 
+  // A circle the core is still loading comes without its details: the list
+  // is read again 5 s later (the core loads circles at most every 5 s), up
+  // to _detailRetriesMax times in a row.
+  static const _detailRetryDelay = Duration(seconds: 5);
+  static const _detailRetriesMax = 4;
+  int _detailRetries = 0;
+  Timer? _detailRetry;
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +101,7 @@ class _CirclesListState extends State<CirclesList> {
     for (final t in _reloads) {
       t.cancel();
     }
+    _detailRetry?.cancel();
     super.dispose();
   }
 
@@ -89,7 +109,10 @@ class _CirclesListState extends State<CirclesList> {
       Provider.of<AccountCredentials>(context, listen: false).authtoken;
 
   /// Reads the circles again; quiet keeps the list on screen meanwhile.
-  Future<void> _load({bool quiet = false}) async {
+  /// retry marks a read made for the circles that came without details;
+  /// any other read gives the retries a new start.
+  Future<void> _load({bool quiet = false, bool retry = false}) async {
+    if (!retry) _detailRetries = 0;
     final token = _token;
     final me =
         Provider.of<Identities>(context, listen: false).currentIdentity?.mId;
@@ -147,6 +170,7 @@ class _CirclesListState extends State<CirclesList> {
         _error = null;
         _loading = false;
       });
+      if (circles.any((c) => !c.detailed)) _retryForDetails();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -154,6 +178,20 @@ class _CirclesListState extends State<CirclesList> {
         _loading = false;
       });
     }
+  }
+
+  /// Reads the list again a little later for the circles that came without
+  /// their details, unless such a read is already planned or the retries
+  /// are used up.
+  void _retryForDetails() {
+    if (_detailRetries >= _detailRetriesMax ||
+        (_detailRetry?.isActive ?? false)) {
+      return;
+    }
+    _detailRetries++;
+    _detailRetry = Timer(_detailRetryDelay, () {
+      if (mounted) unawaited(_load(quiet: true, retry: true));
+    });
   }
 
   Future<_Circle> _details(AuthToken token, Map meta, String? me) async {
@@ -167,7 +205,7 @@ class _CirclesListState extends State<CirclesList> {
       );
       final d = answer['details'];
       if (answer['retval'] != true || d is! Map) {
-        return _Circle(id, name, 0, _Standing.none, 0);
+        return _Circle(id, name, 0, _Standing.none, 0, detailed: false);
       }
       final type = d['mCircleType'] is int
           ? d['mCircleType'] as int
@@ -205,7 +243,7 @@ class _CirclesListState extends State<CirclesList> {
         members,
       );
     } catch (_) {
-      return _Circle(id, name, 0, _Standing.none, 0);
+      return _Circle(id, name, 0, _Standing.none, 0, detailed: false);
     }
   }
 
