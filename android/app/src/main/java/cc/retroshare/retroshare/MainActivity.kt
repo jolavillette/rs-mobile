@@ -1,5 +1,6 @@
 package cc.retroshare.retroshare
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -32,9 +33,16 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ExternalLinks.handle(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.decorView.viewTreeObserver.addOnGlobalLayoutListener(keyboardWatch)
         }
+    }
+
+    // singleTop: a link touched elsewhere while the app runs comes here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        ExternalLinks.handle(intent)
     }
 
     override fun onDestroy() {
@@ -96,6 +104,7 @@ class MainActivity : FlutterActivity() {
         NetworkState.registerChannel(flutterEngine, applicationContext)
         ImageExport.registerChannel(flutterEngine, applicationContext)
         DownloadFolder.registerChannel(flutterEngine, applicationContext)
+        ExternalLinks.registerChannel(flutterEngine)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME).setMethodCallHandler { call, result ->
             when (call.method) {
