@@ -156,6 +156,7 @@ class _ForumScreenState extends State<ForumScreen> {
             onChanged: () {
               if (mounted) setState(() {});
             },
+            onUnsubscribe: () => _subscribe(false),
           ),
         ],
       ),

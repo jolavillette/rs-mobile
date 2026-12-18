@@ -406,6 +406,7 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
             onChanged: () {
               if (mounted) setState(_count);
             },
+            onUnsubscribe: () => _subscribe(false),
           ),
         ],
         // The desktop's three views, always in sight above the posts.
