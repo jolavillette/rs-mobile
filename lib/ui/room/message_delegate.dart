@@ -11,6 +11,7 @@ import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/chat_receipts.dart';
+import 'package:retroshare/common/finished_download.dart';
 import 'package:retroshare/common/image_actions.dart';
 import 'package:retroshare/common/nickname_color.dart';
 import 'package:retroshare/common/retroshare_links.dart';
@@ -825,7 +826,7 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
               _isDownloading = false;
               _isCompleted = true;
               _localPath = fullPath;
-              _statusText = 'Completed';
+              _statusText = _downloadedText;
             });
           }
           _statusTimer?.cancel();
@@ -882,6 +883,9 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
 
           _startTimer();
         } else {
+          // A failed transfer (FT_STATE_FAILED) may be a finished file the
+          // core forgot; a paused one (FT_STATE_PAUSED) stays paused.
+          if (downloadStatus != 6 && await _foundFinished()) return;
           if (mounted) {
             setState(() {
               _isChecking = false;
@@ -894,6 +898,7 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
           _statusTimer = null;
         }
       } else {
+        if (await _foundFinished()) return;
         if (mounted) {
           setState(() {
             _isChecking = false;
@@ -908,6 +913,29 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
     } catch (e) {
       debugPrint('Error checking file status: $e');
     }
+  }
+
+  static const _downloadedText = 'Downloaded · long press to save or share';
+
+  /// The core does not know the file, or its transfer failed: the core
+  /// forgets a finished transfer when it restarts (each update of the app),
+  /// the file is then only in its downloads directory. Found there, the file
+  /// opens instead of being offered for download again.
+  Future<bool> _foundFinished() async {
+    if (!mounted) return false;
+    final token = Provider.of<RoomChatLobby>(context, listen: false).authToken;
+    final path = await findFinishedDownload(token, widget.name, widget.size);
+    if (path == null || !mounted) return false;
+    setState(() {
+      _isChecking = false;
+      _isDownloading = false;
+      _isCompleted = true;
+      _localPath = path;
+      _statusText = _downloadedText;
+    });
+    _statusTimer?.cancel();
+    _statusTimer = null;
+    return true;
   }
 
   void _startTimer() {
@@ -1225,6 +1253,8 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
           Flexible(
             child: GestureDetector(
               onTap: _isCompleted ? _openFile : null,
+              onLongPress:
+                  _isCompleted ? () => shareDownloadedFile(_localPath) : null,
               behavior: HitTestBehavior.opaque,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1281,6 +1311,7 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
     if (_isCompleted) {
       return GestureDetector(
         onTap: _openFile,
+        onLongPress: () => shareDownloadedFile(_localPath),
         child: CircleAvatar(
           radius: 18,
           backgroundColor: Colors.white,
