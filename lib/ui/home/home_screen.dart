@@ -94,57 +94,102 @@ class HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
   }
 
+  /// Runs one step of the data loading. A failing step is logged and does
+  /// not stop the others: an identity whose details the core has not loaded
+  /// yet must not leave the friends, the invitations or the live chat events
+  /// unloaded. Returns whether the step succeeded.
+  static Future<bool> _loadStep(
+    String name,
+    Future<void> Function() step,
+  ) async {
+    try {
+      await step();
+      return true;
+    } catch (e) {
+      debugPrint('Data loading: $name failed: $e');
+      return false;
+    }
+  }
+
+  /// Loads rooms (unless [withRooms] is false), identities, friends and
+  /// invitations, each on its own and all at once, the core serving several
+  /// requests at a time. The providers are looked up before the first await:
+  /// the screen may be gone by the time a step ends. Returns the names of the
+  /// steps that failed.
+  Future<List<String>> _loadData(
+    BuildContext context, {
+    bool withRooms = true,
+  }) async {
+    final chatLobby = Provider.of<ChatLobby>(context, listen: false);
+    final roomChat = Provider.of<RoomChatLobby>(context, listen: false);
+    final friends = Provider.of<FriendLocations>(context, listen: false);
+    final steps = <(String, Future<void> Function())>[
+      if (withRooms) ('chat rooms', chatLobby.fetchAndUpdate),
+      ('identities', roomChat.fetchAndUpdate),
+      ('friends', friends.fetchfriendLocation),
+      ('invitations', chatLobby.checkForNewInvites),
+    ];
+    final succeeded = await Future.wait(
+      [for (final (name, step) in steps) _loadStep(name, step)],
+    );
+    return [
+      for (var i = 0; i < steps.length; i++)
+        if (!succeeded[i]) steps[i].$1,
+    ];
+  }
+
   Future<void> _fetchInitialData() async {
     if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
 
-    try {
-      final chatLobby = Provider.of<ChatLobby>(context, listen: false);
-      await chatLobby.fetchAndUpdate();
-      await Provider.of<RoomChatLobby>(context, listen: false).fetchAndUpdate();
-      await Provider.of<FriendLocations>(context, listen: false)
-          .fetchfriendLocation();
-      await chatLobby.checkForNewInvites();
-      await BadgeHelper.updateAppBadge(context);
+    final authToken =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    final chatLobby = Provider.of<ChatLobby>(context, listen: false);
+    final failed = <String>[];
 
-      final authToken =
-          Provider.of<AccountCredentials>(context, listen: false).authtoken;
-      if (authToken != null && !_isEventRegistered) {
-        await registerChatEvent(context, authToken);
-        _isEventRegistered = true;
-      }
-    } catch (e) {
-      debugPrint('Error during initial data fetch: $e');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load initial data: $e')),
+    // The home waits only for the chat rooms, what it shows first. The live
+    // chat events come next, so that no message is missed, and the rest
+    // loads behind the home at the same time: identities, friends,
+    // invitations. The badge comes last.
+    if (!await _loadStep('chat rooms', chatLobby.fetchAndUpdate)) {
+      failed.add('chat rooms');
+    }
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+    });
+
+    // The live chat events are registered whatever failed above.
+    final rest = _loadData(context, withRooms: false);
+    if (authToken != null && !_isEventRegistered) {
+      final registered = await _loadStep(
+        'chat events',
+        () => registerChatEvent(context, authToken),
       );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+      if (registered) {
+        _isEventRegistered = true;
+      } else {
+        failed.add('chat events');
       }
     }
+    failed.addAll(await rest);
+    if (!mounted) return;
+    await _loadStep('badge', () => BadgeHelper.updateAppBadge(context));
+
+    if (!mounted || failed.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not load: ${failed.join(', ')}')),
+    );
   }
 
   Future<void> fetchdata(BuildContext context) async {
-    try {
-      final chatLobby = Provider.of<ChatLobby>(context, listen: false);
-      await chatLobby.fetchAndUpdate();
-      await Provider.of<RoomChatLobby>(context, listen: false).fetchAndUpdate();
-      await Provider.of<FriendLocations>(context, listen: false)
-          .fetchfriendLocation();
-      await chatLobby.checkForNewInvites();
-    } catch (e) {
-      debugPrint('Error during fetchdata: $e');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to refresh data: $e')),
-      );
-    }
+    final failed = await _loadData(context);
+    if (!mounted || failed.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not refresh: ${failed.join(', ')}')),
+    );
   }
 
   @override
