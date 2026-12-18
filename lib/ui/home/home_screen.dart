@@ -7,6 +7,7 @@ import 'package:retroshare/apiUtils/external_links.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/common/badge_helper.dart';
 import 'package:retroshare/common/logout.dart';
+import 'package:retroshare/common/notifications.dart';
 import 'package:retroshare/common/quit.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/provider/friend_location.dart';
@@ -50,6 +51,9 @@ class HomeScreen extends StatefulWidget {
   /// Shows the Chat tab from outside the home screen: a tapped chat
   /// notification, which then opens the chat itself above it.
   static void showChatTab() => _tabRequest.value = HomeScreenState._chatTab;
+
+  /// Shows the Home tab (friend requests are there).
+  static void showHomeTab() => _tabRequest.value = HomeScreenState._homeTab;
 }
 
 class HomeScreenState extends State<HomeScreen> {
@@ -103,8 +107,10 @@ class HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       _ownRoute = ModalRoute.of(context);
       HomeScreen._route = _ownRoute;
-      // A retroshare:// link touched in another app opens now.
+      // A retroshare:// link touched in another app opens now, and what a
+      // notification tapped before the login named.
       ExternalLinks.listen();
+      openPendingNotificationTarget();
     });
     _isInit = true;
     _restoreTab();
