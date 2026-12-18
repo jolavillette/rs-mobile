@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/ui/manual/manual_screen.dart';
@@ -63,8 +65,33 @@ class SettingsScreenState extends State<SettingsScreen> {
                 color: theme.colorScheme.surfaceContainerHighest.withAlpha(50),
                 child: Column(
                   children: [
-                    // The sections of the desktop's Preferences, with
-                    // their names and in their order.
+                    // About first, then the sections of the desktop's
+                    // Preferences, with their names and in their order.
+                    _settingsTile(
+                      context: context,
+                      icon: Icons.info_rounded,
+                      iconBgColor: Colors.grey,
+                      title: 'About',
+                      subtitle: 'Versions and libraries',
+                      onTap: () {
+                        Navigator.pushNamed(context, '/about');
+                      },
+                    ),
+                    _divider(theme),
+                    // The app's new versions, from its channel of updates.
+                    if (Platform.isAndroid) ...[
+                      _settingsTile(
+                        context: context,
+                        icon: Icons.system_update_rounded,
+                        iconBgColor: Colors.deepPurple,
+                        title: 'Updates',
+                        subtitle: 'New versions, automatic updates',
+                        onTap: () {
+                          Navigator.pushNamed(context, '/app_update');
+                        },
+                      ),
+                      _divider(theme),
+                    ],
                     _settingsTile(
                       context: context,
                       icon: Icons.person_rounded,
@@ -145,17 +172,6 @@ class SettingsScreenState extends State<SettingsScreen> {
                           context,
                           '/mobile_services_settings',
                         );
-                      },
-                    ),
-                    _divider(theme),
-                    _settingsTile(
-                      context: context,
-                      icon: Icons.info_rounded,
-                      iconBgColor: Colors.grey,
-                      title: 'About',
-                      subtitle: 'Versions, libraries, updates',
-                      onTap: () {
-                        Navigator.pushNamed(context, '/about');
                       },
                     ),
                   ],
