@@ -59,7 +59,7 @@ Future<void> registerChatEvent(
         roomChatLobby.addChatMessage(msg, lobbyId);
 
         // Increment unread count if not current chat
-        if (roomChatLobby.currentChat?.chatId != lobbyId) {
+        if (chatOnScreen(roomChatLobby) != lobbyId) {
           chatLobby.incrementUnreadCount(lobbyId);
           debugPrint('[ChatUnread] room incremented id=$lobbyId');
           BadgeHelper.updateAppBadge(context);
@@ -117,7 +117,7 @@ Future<void> registerChatEvent(
         );
         showChatNotify(msg, context);
         roomChatLobby.addChatMessage(msg, peerId);
-        if (roomChatLobby.currentChat?.chatId != peerId) {
+        if (chatOnScreen(roomChatLobby) != peerId) {
           roomChatLobby.incrementPeerUnreadCount(peerId);
           debugPrint(
             '[ChatUnread] peer incremented id=$peerId '
@@ -142,7 +142,7 @@ Future<void> registerChatEvent(
         // Handle distant chat metadata and message addition
         roomChatLobby.getDistanceChatStatus(msg).then((_) {
           // Increment unread count if not current chat
-          if (roomChatLobby.currentChat?.chatId != distantId) {
+          if (chatOnScreen(roomChatLobby) != distantId) {
             roomChatLobby.incrementUnreadCount(distantId);
             debugPrint(
               '[ChatUnread] distant incremented id=$distantId '
@@ -164,6 +164,15 @@ Future<void> registerChatEvent(
     authToken: authToken,
   );
 }
+
+/// The chat the user reads: the one open, while the app is on screen. In
+/// the background nothing is read, whatever chat was left open: its
+/// messages count as unread and their notifications stay (they were posted
+/// then removed at once as read, the room left open got no notification).
+String? chatOnScreen(RoomChatLobby roomChatLobby) =>
+    actualApplState == AppLifecycleState.resumed
+        ? roomChatLobby.currentChat?.chatId
+        : null;
 
 /// What a tap on the notification of [message] opens (see
 /// openChatOfNotification): its room, its distant chat or its direct chat.
@@ -189,8 +198,7 @@ Future<void> showChatNotify(ChatMessage message, BuildContext context) async {
     final parsedMsg = notificationText(message.msg);
 
     var isCurrentChat = false;
-    final currentChatId =
-        roomChatLobby.currentChat?.chatId; // Declare as String?
+    final currentChatId = chatOnScreen(roomChatLobby);
     if (currentChatId != null) {
       // Only compare if we have a current chat ID
       if (message.isLobbyMessage()) {

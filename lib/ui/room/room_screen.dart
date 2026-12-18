@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:retroshare/common/badge_helper.dart';
 import 'package:retroshare/common/identicon.dart';
 import 'package:retroshare/common/person_delegate.dart';
 import 'package:retroshare/common/retroshare_links.dart';
@@ -51,7 +52,7 @@ class RoomScreen extends StatefulWidget {
 }
 
 class RoomScreenState extends State<RoomScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabController;
   late Animation<Color?> _iconAnimation;
   BubbleStyle _bubbleStyle = BubbleStyle.bubble;
@@ -87,6 +88,7 @@ class RoomScreenState extends State<RoomScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tabController = TabController(vsync: this, length: widget.isRoom ? 2 : 1);
     _loadBubbleStyle();
 
@@ -143,8 +145,26 @@ class RoomScreenState extends State<RoomScreen>
     super.deactivate();
   }
 
+  /// Back on screen with this chat shown: the messages that came in the
+  /// background are read now, their notifications go.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final chatId = widget.chat.chatId;
+    if (chatId == null) return;
+    if (widget.isRoom) {
+      Provider.of<ChatLobby>(context, listen: false).resetUnreadCount(chatId);
+    } else {
+      Provider.of<RoomChatLobby>(context, listen: false)
+          .resetUnreadCount(chatId);
+    }
+    unawaited(BadgeHelper.updateAppBadge(context));
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
     _tabController.dispose();
     // Clear current chat so new messages are counted as unread
