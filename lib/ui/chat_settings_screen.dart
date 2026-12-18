@@ -1,6 +1,7 @@
 import 'package:adaptive_theme/adaptive_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:retroshare/common/chat_receipts.dart';
 import 'package:retroshare/ui/manual/manual_screen.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/ui/room/room_history.dart';
@@ -423,6 +424,8 @@ class ChatSettingsScreenState extends State<ChatSettingsScreen> {
                         ),
                 ),
               ),
+              const SizedBox(height: 10),
+              const ReadReceiptsCard(),
               const SizedBox(height: 24),
 
               // History Section
