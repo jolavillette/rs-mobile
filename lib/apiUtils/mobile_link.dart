@@ -47,6 +47,27 @@ Future<void> setPhoneQuiet(bool quiet) async {
   } catch (error) {
     debugPrint('MobileLink: /rsMobileLink/setQuiet failed: $error');
   }
+  await _setDistantChatIdlePause(token, quiet);
+}
+
+/// How long a private chat stays connected without a message once the app
+/// is in background.
+const Duration distantChatIdlePause = Duration(minutes: 10);
+
+/// An established private chat exchanges a packet every few seconds, which
+/// keeps the phone awake. In background the core closes the tunnel of the
+/// chats nobody writes in; a message sent later opens it again. Errors are
+/// logged: an older core does not know the call.
+Future<void> _setDistantChatIdlePause(AuthToken token, bool quiet) async {
+  try {
+    await rsApiCall(
+      '/rsChats/setDistantChatIdlePause',
+      authToken: token,
+      params: {'seconds': quiet ? distantChatIdlePause.inSeconds : 0},
+    );
+  } catch (error) {
+    debugPrint('rsChats/setDistantChatIdlePause failed: $error');
+  }
 }
 
 /// Puts the core in quiet mode while the app is in background (screen off
