@@ -12,6 +12,7 @@ import 'package:retroshare/ui/direct_peer_chat_screen.dart';
 import 'package:retroshare/ui/discover_chats_screen.dart';
 import 'package:retroshare/ui/manual/manual_screen.dart';
 import 'package:retroshare/ui/friend_location_detail_screen.dart';
+import 'package:retroshare/ui/friend_profile_screen.dart';
 import 'package:retroshare/ui/friends_locations_screen.dart';
 import 'package:retroshare/ui/gxs/channel_screen.dart';
 import 'package:retroshare/ui/gxs/forum_screen.dart';
@@ -122,6 +123,14 @@ class RouteGenerator {
         return MaterialPageRoute(
           builder: (_) => const FriendsLocationsScreen(),
         );
+      case '/friend_profile':
+        if (args is Map<String, dynamic> && args['gpgId'] is String) {
+          return MaterialPageRoute(
+            builder: (_) =>
+                FriendProfileScreen(gpgId: args['gpgId'] as String),
+          );
+        }
+        return _errorRoute();
       case '/friend_location_detail':
         if (args is Map<String, dynamic> && args['location'] is Location) {
           return MaterialPageRoute(

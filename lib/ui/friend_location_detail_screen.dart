@@ -742,16 +742,20 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
                     ),
                   ),
                   const SizedBox(width: 10),
+                  // The friend as a whole (all their nodes, Remove friend)
+                  // is on their profile page.
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: widget.location.rsGpgId.isEmpty
-                          ? null
-                          : () => _remove(wholeFriend: true),
-                      icon: const Icon(Icons.person_remove_outlined),
-                      label: const Text('Remove friend'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: theme.colorScheme.error,
+                      onPressed: () => Navigator.of(context).pushNamed(
+                        '/friend_profile',
+                        arguments: {
+                          'gpgId': widget.location.rsGpgId.isEmpty
+                              ? widget.location.rsPeerId
+                              : widget.location.rsGpgId,
+                        },
                       ),
+                      icon: const Icon(Icons.person_outline),
+                      label: const Text('Friend profile'),
                     ),
                   ),
                 ],
