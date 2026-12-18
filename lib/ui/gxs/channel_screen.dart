@@ -322,6 +322,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
             description: _description,
             busy: _busy,
             onSubscribe: _subscribe,
+            group: widget.group,
           ),
         ],
       ),

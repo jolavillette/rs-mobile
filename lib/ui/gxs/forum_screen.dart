@@ -172,6 +172,7 @@ class _ForumScreenState extends State<ForumScreen> {
                     description: _description,
                     busy: _busy,
                     onSubscribe: _subscribe,
+                    group: widget.group,
                   ),
                   const Divider(height: 1),
                   if (_error != null)
