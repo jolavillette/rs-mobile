@@ -312,6 +312,8 @@ class NetworkSettingsScreenState extends State<NetworkSettingsScreen> {
 
           return SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
+            // Down to above the system navigation bar.
+            padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Column(
