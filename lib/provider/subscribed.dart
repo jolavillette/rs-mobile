@@ -60,38 +60,42 @@ class ChatLobby with ChangeNotifier {
     }
   }
 
+  /// Reads one subscribed room: its details and its auto-subscribe flag, both
+  /// requests at once. The unread count of the room already listed is kept.
+  Future<Chat> _fetchChat(String chatId) async {
+    final results = await Future.wait(<Future<dynamic>>[
+      RsMsgs.getChatLobbyInfo(chatId, authToken),
+      RsMsgs.getLobbyAutoSubscribe(chatId, authToken),
+    ]);
+    final chatItem = results[0];
+    final existingChat = _chatlist.firstWhere(
+      (c) => c.chatId == chatId,
+      orElse: () => Chat(ownIdToUse: '', interlocutorId: '', isPublic: true),
+    );
+    final existingUnread =
+        existingChat.chatId != null ? existingChat.unreadCount : 0;
+
+    return Chat(
+      chatId: chatItem['lobby_id']['xstr64'],
+      chatName: chatItem['lobby_name'],
+      lobbyTopic: chatItem['lobby_topic'],
+      ownIdToUse: chatItem['gxs_id'],
+      autoSubscribe: results[1] as bool,
+      lobbyFlags: chatItem['lobby_flags'],
+      isPublic: chatItem['lobby_flags'] == 4 || chatItem['lobby_flags'] == 20,
+      interlocutorId: chatItem['gxs_id'],
+      unreadCount: existingUnread,
+    );
+  }
+
   Future<void> fetchAndUpdate() async {
     final list = await RsMsgs.getSubscribedChatLobbies(authToken);
-    final chatsList = <Chat>[];
-    for (var i = 0; i < list.length; i++) {
-      final chatId = list[i]['xstr64'];
-      final chatItem = await RsMsgs.getChatLobbyInfo(chatId, authToken);
-      
-      // Preserve unread count from existing object if present
-      final existingChat = _chatlist.firstWhere(
-        (c) => c.chatId == chatId,
-        orElse: () => Chat(ownIdToUse: '', interlocutorId: '', isPublic: true),
-      );
-      final existingUnread = existingChat.chatId != null ? existingChat.unreadCount : 0;
-
-      chatsList.add(
-        Chat(
-          chatId: chatItem['lobby_id']['xstr64'],
-          chatName: chatItem['lobby_name'],
-          lobbyTopic: chatItem['lobby_topic'],
-          ownIdToUse: chatItem['gxs_id'],
-          autoSubscribe: await RsMsgs.getLobbyAutoSubscribe(
-            chatItem['lobby_id']['xstr64'],
-            authToken,
-          ),
-          lobbyFlags: chatItem['lobby_flags'],
-          isPublic:
-              chatItem['lobby_flags'] == 4 || chatItem['lobby_flags'] == 20,
-          interlocutorId: chatItem['gxs_id'],
-          unreadCount: existingUnread,
-        ),
-      );
-    }
+    // Each room takes two requests to the core. They all run at once, the
+    // core serving several requests at a time, instead of one after the
+    // other: the home waits for this list before it shows.
+    final chatsList = await Future.wait(
+      <Future<Chat>>[for (final item in list) _fetchChat(item['xstr64'])],
+    );
     _chatlist = chatsList;
     notifyListeners();
     unawaited(checkForNewInvites());
