@@ -550,25 +550,26 @@ class _FriendLocationDetailScreenState extends State<FriendLocationDetailScreen>
                   ),
                 ),
               ),
-            if (!isValidationPending)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                child: SizedBox(
-                  width: double.infinity,
-                  // Filled, as Send message: an outlined button that is
-                  // active looked greyed, and whiter once disabled.
-                  child: FilledButton.icon(
-                    // Greyed once connected, and while an attempt runs.
-                    onPressed: _connecting || _connected
-                        ? null
-                        : _attemptToConnect,
-                    icon: const Icon(Icons.link),
-                    label: Text(
-                      _connecting ? 'Trying to connect...' : 'Attempt to connect',
-                    ),
+            // Also while a friend added with a short ID waits for validation:
+            // the connection is what brings its key and validates it.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: SizedBox(
+                width: double.infinity,
+                // Filled, as Send message: an outlined button that is
+                // active looked greyed, and whiter once disabled.
+                child: FilledButton.icon(
+                  // Greyed once connected, and while an attempt runs.
+                  onPressed: _connecting || _connected
+                      ? null
+                      : _attemptToConnect,
+                  icon: const Icon(Icons.link),
+                  label: Text(
+                    _connecting ? 'Trying to connect...' : 'Attempt to connect',
                   ),
                 ),
               ),
+            ),
             const SizedBox(height: 20),
 
             // --- Node info, as the desktop's node details ---
