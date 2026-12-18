@@ -76,11 +76,11 @@ class _PasteIdDialogState extends State<_PasteIdDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              "Paste your friend's RetroShare ID to connect.",
+              "Paste your friend's RhizoLink ID to connect.",
               style: text.bodyMedium,
             ),
             const SizedBox(height: RsScale.s3),
-            Text("Friend's RetroShare ID", style: text.labelMedium),
+            Text("Friend's RhizoLink ID", style: text.labelMedium),
             const SizedBox(height: RsScale.s1),
             TextField(
               controller: _controller,
@@ -88,7 +88,7 @@ class _PasteIdDialogState extends State<_PasteIdDialog> {
               maxLines: 6,
               style: const TextStyle(fontFamily: RsScale.fontMono),
               decoration: const InputDecoration(
-                hintText: 'Paste the RetroShare ID here',
+                hintText: 'Paste the RhizoLink ID here',
               ),
               onChanged: (_) => setState(() {}),
             ),

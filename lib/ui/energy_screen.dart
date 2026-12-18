@@ -266,7 +266,7 @@ class _EnergyViewState extends State<EnergyView> {
             const Text('Not measured on this platform.')
           else if (!_loading && _periods.isEmpty)
             const Text(
-              'Nothing measured yet. The figures build up while RetroShare '
+              'Nothing measured yet. The figures build up while RhizoLink '
               'runs: come back after it spent some time in the background.',
             )
           else
@@ -304,7 +304,7 @@ class _EnergyViewState extends State<EnergyView> {
       row('Duration', _duration(p.coveredMs));
       row('Of which in background', _percent(p.quietMs, p.coveredMs));
 
-      header('RetroShare');
+      header('RhizoLink');
       if (p.processMs > 0) {
         row('Processor, average', _percent(p.cpuMs, p.processMs));
         row(
@@ -344,7 +344,7 @@ class _EnergyViewState extends State<EnergyView> {
       // Android shows what it charges to each application only to an
       // application allowed to read it; without that, the section is left out.
       if (_powerPermissions) {
-        header('RetroShare, as Android counts it');
+        header('RhizoLink, as Android counts it');
         if (p.powerMs <= 0) {
           row('Used', 'not measured yet');
         } else {

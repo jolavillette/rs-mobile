@@ -121,7 +121,7 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
   }
   _say(
     kind.isEmpty
-        ? 'The app cannot open this RetroShare link yet.'
+        ? 'The app cannot open this RhizoLink link yet.'
         : 'The app cannot open "$kind" links yet.',
   );
 }
@@ -281,7 +281,7 @@ void _openPerson(BuildContext context, String? pgpId, String? name) {
       .friendlist
       .firstWhereOrNull((l) => l.rsGpgId.toLowerCase() == pgpId.toLowerCase());
   if (friend == null) {
-    _say('${name ?? 'This person'} is not your friend: add their RetroShare '
+    _say('${name ?? 'This person'} is not your friend: add their RhizoLink '
         'ID to see them.');
     return;
   }

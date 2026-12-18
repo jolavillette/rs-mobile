@@ -238,7 +238,7 @@ class QRScannerState extends State<QRScanner>
       if (await File(filePath).exists()) {
         await Share.shareXFiles(
           [XFile(filePath)],
-          text: 'RetroShare invite',
+          text: 'RhizoLink invite',
         );
       } else {
         showToast(
