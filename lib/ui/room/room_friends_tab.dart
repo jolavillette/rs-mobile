@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/identity_avatar.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The orders the participants can be listed in, the desktop's two.
+enum _ParticipantSort { name, activity }
 
 /// The participants of a room, as the desktop lists them: any of them can be
 /// chatted with privately (a distant chat, whether the identity is a contact
@@ -17,6 +23,71 @@ class RoomFriendsTab extends StatefulWidget {
 
 class RoomFriendsTabState extends State<RoomFriendsTab> {
   Future<void>? _participantsFuture;
+
+  /// The order the user chose last, for every room.
+  static const _sortKey = 'room_participants_sort';
+  _ParticipantSort _sort = _ParticipantSort.name;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadSort());
+  }
+
+  Future<void> _loadSort() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_sortKey);
+    if (!mounted) return;
+    setState(() {
+      _sort = _ParticipantSort.values.firstWhere(
+        (sort) => sort.name == saved,
+        orElse: () => _ParticipantSort.name,
+      );
+    });
+  }
+
+  void _setSort(_ParticipantSort sort) {
+    setState(() => _sort = sort);
+    unawaited(
+      SharedPreferences.getInstance()
+          .then((prefs) => prefs.setString(_sortKey, sort.name)),
+    );
+  }
+
+  /// [participants] in the chosen order. By activity, as on the desktop, the
+  /// one who wrote last comes first; those who have not written in the
+  /// messages the app holds for the room follow, by name.
+  List<Identity> _sorted(
+    List<Identity> participants,
+    List<ChatMessage> messages,
+    String? myId,
+  ) {
+    int byName(Identity a, Identity b) => (a.name ?? a.mId)
+        .toLowerCase()
+        .compareTo((b.name ?? b.mId).toLowerCase());
+
+    final result = List<Identity>.of(participants);
+    if (_sort == _ParticipantSort.name) {
+      result.sort(byName);
+      return result;
+    }
+
+    final lastWritten = <String, int>{};
+    for (final message in messages) {
+      // The app's own messages carry no author.
+      final author =
+          message.incoming == false ? myId : message.lobbyPeerGxsId;
+      if (author == null) continue;
+      final time = message.recvTime ?? message.sendTime ?? 0;
+      if (time > (lastWritten[author] ?? -1)) lastWritten[author] = time;
+    }
+    result.sort((a, b) {
+      final order =
+          (lastWritten[b.mId] ?? -1).compareTo(lastWritten[a.mId] ?? -1);
+      return order != 0 ? order : byName(a, b);
+    });
+    return result;
+  }
 
   @override
   void didChangeDependencies() {
@@ -147,9 +218,13 @@ class RoomFriendsTabState extends State<RoomFriendsTab> {
         }
         return Consumer<RoomChatLobby>(
           builder: (context, lobbyData, _) {
-            final participants = lobbyData.lobbyParticipants[chatId] ?? [];
             final currentIdentity =
                 Provider.of<Identities>(context, listen: false).currentIdentity;
+            final participants = _sorted(
+              lobbyData.lobbyParticipants[chatId] ?? [],
+              lobbyData.messagesList[chatId] ?? [],
+              currentIdentity?.mId,
+            );
             final text = Theme.of(context).textTheme;
             if (participants.isEmpty) {
               return Center(
@@ -163,15 +238,37 @@ class RoomFriendsTabState extends State<RoomFriendsTab> {
             return ListView.builder(
               padding: const EdgeInsets.symmetric(vertical: 8),
               // The first row names the list, as the web UI's
-              // Participants (n).
+              // Participants (n), and holds the sort menu.
               itemCount: participants.length + 1,
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Text(
-                      'Participants (${participants.length})',
-                      style: text.titleSmall,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Participants (${participants.length})',
+                            style: text.titleSmall,
+                          ),
+                        ),
+                        PopupMenuButton<_ParticipantSort>(
+                          tooltip: 'Sort participants',
+                          initialValue: _sort,
+                          onSelected: _setSort,
+                          icon: const Icon(Icons.sort),
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: _ParticipantSort.name,
+                              child: Text('Sort by name'),
+                            ),
+                            PopupMenuItem(
+                              value: _ParticipantSort.activity,
+                              child: Text('Sort by activity'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   );
                 }
