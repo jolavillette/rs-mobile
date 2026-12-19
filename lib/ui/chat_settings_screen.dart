@@ -219,6 +219,8 @@ class ChatSettingsScreenState extends State<ChatSettingsScreen> {
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
+        // Down to above the system navigation bar.
+        padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
