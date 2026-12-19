@@ -130,6 +130,28 @@ class _GxsFileTileState extends State<GxsFileTile> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  /// Asks before the download starts.
+  Future<void> _confirmDownload() async {
+    final download = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Download this file?'),
+        content: Text('${widget.file.name}\n${gxsSize(widget.file.size)}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (download == true && mounted) await _download();
+  }
+
   Future<void> _download() async {
     final token = _token;
     if (token == null) return;
@@ -203,10 +225,9 @@ class _GxsFileTileState extends State<GxsFileTile> {
             : Icons.insert_drive_file_outlined,
         color: _state == _FileState.complete ? rs.upInk : rs.inkDim,
       ),
+      // The whole name, on as many lines as it takes.
       title: Text(
         widget.file.name,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: RsScale.tRow),
       ),
       subtitle: Column(
@@ -234,7 +255,7 @@ class _GxsFileTileState extends State<GxsFileTile> {
         _FileState.absent => IconButton(
             tooltip: 'Download',
             icon: const Icon(Icons.download_outlined),
-            onPressed: _download,
+            onPressed: _confirmDownload,
           ),
         _FileState.downloading => IconButton(
             tooltip: 'Cancel',

@@ -896,6 +896,29 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
     });
   }
 
+  /// Asks before the download starts: a tap on a file link does not fetch
+  /// the file by itself.
+  Future<void> _confirmDownload() async {
+    final download = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Download this file?'),
+        content: Text('${widget.name}\n${_friendlyUnit(widget.size)}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (download == true && mounted) await _startDownload();
+  }
+
   Future<void> _startDownload() async {
     try {
       final lobbyProvider = Provider.of<RoomChatLobby>(context, listen: false);
@@ -1186,6 +1209,7 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // The whole name, on as many lines as it takes.
                   Text(
                     widget.name,
                     style: TextStyle(
@@ -1193,8 +1217,6 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
                       fontSize: 14,
                       color: textColor,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -1279,7 +1301,7 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
     }
 
     return GestureDetector(
-      onTap: _startDownload,
+      onTap: _confirmDownload,
       child: CircleAvatar(
         radius: 18,
         backgroundColor: Colors.white,
