@@ -37,13 +37,14 @@ class HomeScreen extends StatefulWidget {
 class HomeScreenState extends State<HomeScreen> {
   // The bottom navigation: the tabs Home, Network, People, Chat, Forums and
   // Channels, then the pages Preferences and Statistics, then Quit or Log out.
+  static const _homeTab = 0;
   static const _chatTab = 3;
   static const _forumsTab = 4;
   static const _channelsTab = 5;
   static const _tabCount = 6;
   // The tab the app was on when it was left, opened again at start.
   static const _tabKey = 'home_tab';
-  int _tab = _chatTab;
+  int _tab = _homeTab;
   // Forums and Channels are built, and read from the core, once opened.
   final Set<int> _opened = {};
   bool _desktop = false;
@@ -106,7 +107,8 @@ class HomeScreenState extends State<HomeScreen> {
     super.didChangeDependencies();
   }
 
-  /// Opens the tab the app was on when it was left; Chat the first time.
+  /// Opens the tab the app was on when it was left; Home the first time,
+  /// where a new user finds the RetroShare ID and Add Friend.
   Future<void> _restoreTab() async {
     try {
       final saved = (await SharedPreferences.getInstance()).getInt(_tabKey);
