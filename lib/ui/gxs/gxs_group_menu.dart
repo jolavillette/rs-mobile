@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 
-enum _GroupAction { allRead, allUnread, syncPeriod, storagePeriod }
+enum _GroupAction {
+  copyLink,
+  copyLinkAsText,
+  allRead,
+  allUnread,
+  syncPeriod,
+  storagePeriod,
+}
 
 /// The menu of an open forum or channel: mark every post read or unread,
 /// and, for a subscribed group, how far back posts are asked for and how
@@ -47,6 +55,13 @@ class GxsGroupMenu extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       switch (action) {
+        case _GroupAction.copyLink:
+        case _GroupAction.copyLinkAsText:
+          await copyGxsLink(
+            content,
+            groupId,
+            asText: action == _GroupAction.copyLinkAsText,
+          );
         case _GroupAction.allRead:
         case _GroupAction.allUnread:
           await content.setAllRead(
@@ -114,6 +129,15 @@ class GxsGroupMenu extends StatelessWidget {
     return PopupMenuButton<_GroupAction>(
       onSelected: (action) => _run(context, action),
       itemBuilder: (context) => [
+        const PopupMenuItem(
+          value: _GroupAction.copyLink,
+          child: Text('Copy link'),
+        ),
+        const PopupMenuItem(
+          value: _GroupAction.copyLinkAsText,
+          child: Text('Copy link as text'),
+        ),
+        const PopupMenuDivider(),
         const PopupMenuItem(
           value: _GroupAction.allRead,
           child: Text('Mark all as read'),
