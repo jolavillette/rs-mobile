@@ -626,13 +626,10 @@ Future<bool> ensureCanInstall() async {
   return false;
 }
 
-/// Hands the APK to Android's installer. Android asks the user to confirm,
-/// unless it lets this app update itself silently (Android 12 and later,
-/// once this app installed itself). The app stops when the new version
-/// replaces it.
 /// Hands the APK to Android's installer: done once the installer has it, not
 /// once it is installed (the app is then replaced, or [installFailures] says
-/// why not).
+/// why not). Android asks the user to confirm, unless it lets this app update
+/// itself silently (Android 12 and later, once this app installed itself).
 Future<void> installUpdate(String path) =>
     _platform.invokeMethod<void>('install', {'path': path});
 
