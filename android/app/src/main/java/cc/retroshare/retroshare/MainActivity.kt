@@ -100,6 +100,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         EnergyLog.registerChannel(flutterEngine, applicationContext)
+        AppUpdate.registerChannel(flutterEngine, applicationContext)
         NetworkState.registerChannel(flutterEngine, applicationContext)
         ImageExport.registerChannel(flutterEngine, applicationContext)
         DownloadFolder.registerChannel(flutterEngine, applicationContext)

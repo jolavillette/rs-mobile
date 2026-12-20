@@ -85,9 +85,9 @@ String? _pendingTarget;
 bool _launchLookedAt = false;
 
 /// Opens what a tapped notification names (its payload):
-/// "/notification" the room invitations, "home" the Home tab (friend
-/// requests), "forum:" or "channel:" with a group id and a post id the post,
-/// else a chat (openChatOfNotification).
+/// "/notification" the room invitations, "/app_update" the updates page,
+/// "home" the Home tab (friend requests), "forum:" or "channel:" with a
+/// group id and a post id the post, else a chat (openChatOfNotification).
 /// Before the login, it waits for the home screen.
 Future<void> openNotificationTarget(String? payload) async {
   if (payload == null || payload.isEmpty) return;
@@ -99,6 +99,12 @@ Future<void> openNotificationTarget(String? payload) async {
   }
   if (payload == '/notification') {
     unawaited(navigator.pushNamed('/notification'));
+    return;
+  }
+  if (payload == '/app_update') {
+    // A newer version of the app is available: its page, where the user
+    // installs it if he wants.
+    unawaited(navigator.pushNamed('/app_update'));
     return;
   }
   if (payload == 'home') {
