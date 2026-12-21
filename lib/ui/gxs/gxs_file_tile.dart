@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/common/finished_download.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
@@ -78,13 +79,16 @@ class _GxsFileTileState extends State<GxsFileTile> {
       if (!mounted) return;
       final info = response['info'];
       if (!_ok(response['retval']) || info is! Map) {
-        _show(_FileState.absent);
+        await _absentOrFinished();
         return;
       }
       final status = _int(info['downloadStatus'], 0);
       final path = _fullPath(info);
-      if (_complete.contains(status) ||
-          (status == 0 && path.isNotEmpty && File(path).existsSync())) {
+      // Complete only while the file is there: deleted (Preferences >
+      // Files), it can be downloaded again.
+      if ((_complete.contains(status) || status == 0) &&
+          path.isNotEmpty &&
+          File(path).existsSync()) {
         _path = path;
         _show(_FileState.complete);
       } else if (_active.contains(status)) {
@@ -94,12 +98,27 @@ class _GxsFileTileState extends State<GxsFileTile> {
         _rate = rate is num ? rate.toDouble() : 0;
         _show(_FileState.downloading);
       } else {
-        _show(_FileState.absent);
+        await _absentOrFinished();
       }
     } catch (error) {
       debugPrint('File ${widget.file.hash}: $error');
     }
   }
+
+  /// Not known to the core: maybe a finished download it forgot.
+  Future<void> _absentOrFinished() async {
+    final path =
+        await findFinishedDownload(_token, widget.file.name, widget.file.size);
+    if (!mounted) return;
+    if (path != null) {
+      _path = path;
+      _show(_FileState.complete);
+    } else {
+      _show(_FileState.absent);
+    }
+  }
+
+  Future<void> _shareFile() => shareDownloadedFile(_path);
 
   /// The file's place on the phone: the core gives its directory, or its
   /// full path.
@@ -107,7 +126,11 @@ class _GxsFileTileState extends State<GxsFileTile> {
     final path = info['path'] is String ? info['path'] as String : '';
     final name =
         info['fname'] is String ? info['fname'] as String : widget.file.name;
-    if (path.isEmpty || path.endsWith(name)) return path;
+    // A complete file has its full path, whose name may differ from the one
+    // asked for ("name (1).ext" when a file of that name was there).
+    if (path.isEmpty || path.endsWith(name) || FileSystemEntity.isFileSync(path)) {
+      return path;
+    }
     return path.endsWith('/') ? '$path$name' : '$path/$name';
   }
 
@@ -234,7 +257,8 @@ class _GxsFileTileState extends State<GxsFileTile> {
               _FileState.downloading =>
                 '${(_progress * 100).toStringAsFixed(2)} % of $size · '
                     '${_rate.toStringAsFixed(2)} kB/s',
-              _FileState.complete => '$size · on this phone',
+              _FileState.complete =>
+                '$size · in RhizoLink · long press to save or share',
               _ => size,
             },
             style: TextStyle(fontSize: RsScale.tMeta, color: rs.inkDim),
@@ -264,6 +288,8 @@ class _GxsFileTileState extends State<GxsFileTile> {
             onPressed: _openFile,
           ),
       },
+      onTap: _state == _FileState.complete ? _openFile : null,
+      onLongPress: _state == _FileState.complete ? _shareFile : null,
     );
   }
 }

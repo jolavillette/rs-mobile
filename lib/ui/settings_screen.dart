@@ -89,12 +89,37 @@ class SettingsScreenState extends State<SettingsScreen> {
                     _divider(theme),
                     _settingsTile(
                       context: context,
+                      icon: Icons.folder_rounded,
+                      iconBgColor: Colors.brown,
+                      title: 'Files',
+                      subtitle: 'Download folder, downloaded files',
+                      onTap: () {
+                        Navigator.pushNamed(context, '/files_settings');
+                      },
+                    ),
+                    _divider(theme),
+                    _settingsTile(
+                      context: context,
                       icon: Icons.chat_rounded,
                       iconBgColor: Colors.orange,
                       title: 'Chats',
-                      subtitle: 'Theme, bubble style',
+                      subtitle: 'Theme, bubble style, notifications',
                       onTap: () {
                         Navigator.pushNamed(context, '/chat_settings');
+                      },
+                    ),
+                    _divider(theme),
+                    _settingsTile(
+                      context: context,
+                      icon: Icons.forum_rounded,
+                      iconBgColor: Colors.green,
+                      title: 'Forums and channels',
+                      subtitle: 'Notifications of new posts',
+                      onTap: () {
+                        Navigator.pushNamed(
+                          context,
+                          '/forums_channels_settings',
+                        );
                       },
                     ),
                     _divider(theme),

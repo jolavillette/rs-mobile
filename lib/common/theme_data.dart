@@ -62,9 +62,17 @@ ThemeData _rsTheme(RsTokens t, Brightness brightness) {
   const smallCorners = BorderRadius.all(Radius.circular(RsScale.rSm));
   const sheetCorners = BorderRadius.all(Radius.circular(RsScale.rMd));
   const controlSize = Size(RsScale.control, RsScale.control);
+  // A disabled button is greyed: with one colour for every state, a button
+  // that cannot be pressed looked like one that can.
   final primaryAction = ButtonStyle(
-    backgroundColor: WidgetStatePropertyAll(t.actionTop),
-    foregroundColor: WidgetStatePropertyAll(t.onBrand),
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.contains(WidgetState.disabled) ? t.line : t.actionTop,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.contains(WidgetState.disabled) ? t.inkDim : t.onBrand,
+    ),
     overlayColor: WidgetStatePropertyAll(t.actionBottom),
     elevation: const WidgetStatePropertyAll(0),
     minimumSize: const WidgetStatePropertyAll(controlSize),

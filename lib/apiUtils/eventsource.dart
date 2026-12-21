@@ -186,11 +186,7 @@ Future<void> showChatNotify(ChatMessage message, BuildContext context) async {
     final subscribedChats =
         Provider.of<ChatLobby>(context, listen: false).subscribedlist;
 
-    // The text of the message without its HTML tags: a message that has no
-    // span (a link, a file) showed them.
-    final parsedMsg = (parse(message.msg).body?.text ?? '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    final parsedMsg = notificationText(message.msg);
 
     var isCurrentChat = false;
     final currentChatId =
@@ -273,3 +269,23 @@ bool _foregroundNotificationDue(ChatMessage message) {
   _lastForegroundNotification[chat] = now;
   return true;
 }
+
+/// The text of a chat message as a notification shows it: the words only.
+/// Without the HTML of the message (its tags, and what a style or a script
+/// element holds), without control characters and invisible formatting
+/// characters (zero width, direction marks), spaces folded.
+String notificationText(String? html) {
+  final document = parse(html ?? '');
+  for (final element in document.querySelectorAll('style, script')) {
+    element.remove();
+  }
+  return (document.body?.text ?? '')
+      .replaceAll(_invisible, '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
+final _invisible = RegExp(
+  '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F'
+  '\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]',
+);
