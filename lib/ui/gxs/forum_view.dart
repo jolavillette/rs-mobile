@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_changes.dart';
 import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/ui/gxs/gxs_body.dart';
@@ -100,6 +101,14 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
     } catch (error) {
       debugPrint('Cannot read the forum view: $error');
     }
+    await _load();
+  }
+
+  /// Pulled down: the friends online are asked for new posts first.
+  Future<void> _syncAndLoad() async {
+    final token =
+        Provider.of<AccountCredentials>(context, listen: false).authtoken;
+    if (token != null) await requestGxsSync(token, [GxsContentKind.forums]);
     await _load();
   }
 
@@ -428,7 +437,7 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
-              onRefresh: _load,
+              onRefresh: _syncAndLoad,
               child: ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
                 itemCount: header.length + _rows.length,
