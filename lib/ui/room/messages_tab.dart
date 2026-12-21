@@ -1624,7 +1624,8 @@ class MessagesTabState extends State<MessagesTab> {
     final escaped =
         titleCopiedLinks(const HtmlEscape(HtmlEscapeMode.element).convert(text));
     final html = escaped.replaceAll(RegExp(r'\r\n|\r|\n'), '<br/>');
-    return '<span>$html</span>';
+    // In a body, as the desktop sends it: Xeres shows a message without one as plain text.
+    return '<body><span>$html</span></body>';
   }
 
   Future<void> _sendMessage() async {
