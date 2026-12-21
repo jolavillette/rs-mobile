@@ -63,6 +63,8 @@ const int _subscribed = 0x04;
 
 const _attemptedKey = 'app_update_attempted_post';
 const _askedKey = 'app_update_asked_permission_post';
+// The post of the last APK announced while the automatic updates are off.
+const _announcedKey = 'app_update_announced_post';
 // The APKs the updates asked the core for, one JSON object each: hash, name,
 // version, and path once complete. Only these files are ever removed.
 const _downloadedKey = 'app_update_downloaded_apks';
@@ -660,11 +662,14 @@ Future<void> setAutoUpdates(bool on) async {
   if (on) unawaited(AppUpdateWatch.checkNow());
 }
 
-/// With the automatic updates on: looks at the channel a minute after login,
-/// at each new post of the channel and every hour while the app runs,
-/// downloads a newer APK, once per APK, and says so in a notification that
-/// opens Updates. The user installs it there (Update, then a confirmation);
-/// the app never installs by itself.
+/// Looks at the channel a minute after login and at each new post of the
+/// channel, whether the automatic updates are on or not (a look costs
+/// nothing, and the channel is followed from the first one on). With them
+/// off, a newer APK is only announced, once per APK, by a notification that
+/// opens Updates. With them on, the app also looks every hour, downloads a
+/// newer APK, once per APK, and says so in a notification that opens
+/// Updates. The user installs it there (Update, then a confirmation); the app
+/// never installs by itself.
 class AppUpdateWatch {
   AppUpdateWatch._();
 
@@ -686,18 +691,22 @@ class AppUpdateWatch {
           change.newPostId != null &&
           change.groupId == _updateChannel) {
         _soon?.cancel();
-        _soon = Timer(const Duration(seconds: 10), checkNow);
+        _soon = Timer(const Duration(seconds: 10), () => checkNow(always: true));
       }
     });
     if (_timer != null) return;
     _timer = Timer.periodic(const Duration(hours: 1), (_) => checkNow());
     // Once the login has settled.
-    Timer(const Duration(minutes: 1), checkNow);
+    Timer(const Duration(minutes: 1), () => checkNow(always: true));
   }
 
-  static Future<void> checkNow() async {
+  /// [always]: look even with the automatic updates off (after login and at
+  /// a new post of the channel); then a newer APK is only announced.
+  static Future<void> checkNow({bool always = false}) async {
     final token = _token;
-    if (token == null || _running || !await autoUpdatesOn()) return;
+    if (token == null || _running) return;
+    final auto = await autoUpdatesOn();
+    if (!auto && !always) return;
     _running = true;
     try {
       await requestGxsSync(token, [GxsContentKind.channels]);
@@ -706,6 +715,17 @@ class AppUpdateWatch {
       final update = result.update;
       if (result.state != UpdateState.available || update == null) return;
       final prefs = await SharedPreferences.getInstance();
+      if (!auto) {
+        // Only said, once per APK: the user takes it from Updates.
+        if (prefs.getString(_announcedKey) != update.postId) {
+          await prefs.setString(_announcedKey, update.postId);
+          await _notify(
+            'Update: ${update.version} available',
+            'A new version is in the channel of the updates: open Updates.',
+          );
+        }
+        return;
+      }
       if (prefs.getString(_attemptedKey) == update.postId) return;
       final app = await InstalledApp.read();
       if (app == null || !app.canInstall) {
@@ -729,7 +749,7 @@ class AppUpdateWatch {
         'Downloaded. Install it from Updates when you want.',
       );
     } catch (e) {
-      debugPrint('App update: automatic update failed: $e');
+      debugPrint('App update: the look at the channel failed: $e');
     } finally {
       _running = false;
     }
