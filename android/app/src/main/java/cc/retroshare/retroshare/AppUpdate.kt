@@ -124,7 +124,7 @@ object AppUpdate {
     /** After the app replaced itself: a notification opens it again. */
     fun notifyUpdated(context: Context) {
         val label = context.applicationInfo.loadLabel(context.packageManager)
-        notify(context, "$label updated", "Tap to open it.")
+        notify(context, "Update: $label updated", "Tap to open it.")
     }
 
     /**
@@ -177,12 +177,19 @@ class AppUpdateReceiver : BroadcastReceiver() {
                         // keeps an app in the background from opening it,
                         // so a notification opens it too.
                         context.startActivity(confirm)
-                        AppUpdate.notify(context, "Update ready", "Tap to install the new version.", confirm)
+                        AppUpdate.notify(context, "Update: ready to install", "Tap to install the new version.", confirm)
                     }
                 } else if (status != PackageInstaller.STATUS_SUCCESS) {
                     val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                     Log.w("AppUpdate", "install status $status: $message")
-                    AppUpdate.notify(context, "Update not installed", message ?: "Android refused the APK (status $status).")
+                    // A tap opens the updates page, where the user can try again.
+                    val updates = Intent(context, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        .putExtra(ExternalLinks.EXTRA_TARGET, "/app_update")
+                    AppUpdate.notify(
+                        context, "Update: not installed",
+                        message ?: "Android refused the APK (status $status).", updates,
+                    )
                 }
             }
             Intent.ACTION_MY_PACKAGE_REPLACED -> AppUpdate.notifyUpdated(context)

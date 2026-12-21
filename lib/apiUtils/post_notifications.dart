@@ -121,7 +121,7 @@ class PostNotifier {
       'Post notifications: ${kind.noun} $groupId "$name", '
       'post $postId "$title"',
     );
-    await _show(kind, groupId, name, title);
+    await _show(kind, groupId, postId, name, title);
   }
 
   /// The name of the group: asked for this group alone, then looked up in
@@ -174,6 +174,7 @@ class PostNotifier {
   static Future<void> _show(
     GxsContentKind kind,
     String groupId,
+    String postId,
     String name,
     String postTitle,
   ) async {
@@ -181,8 +182,10 @@ class PostNotifier {
     try {
       await flutterLocalNotificationsPlugin.show(
         id: groupId.hashCode & 0x7fffffff,
-        title: name.isEmpty ? 'New post in a ${kind.noun}' : name,
-        body: postTitle.isEmpty ? 'New post in this ${kind.noun}' : postTitle,
+        // "Forum: <name>" or "Channel: <name>", the post's title below.
+        title: '${kind.noun[0].toUpperCase()}${kind.noun.substring(1)}: '
+            '${name.isEmpty ? 'new post' : name}',
+        body: postTitle.isEmpty ? 'New post' : postTitle,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             _channel,
@@ -194,7 +197,8 @@ class PostNotifier {
             color: Color.fromARGB(255, 35, 144, 191),
           ),
         ),
-        payload: '${kind.noun}:$groupId',
+        // A tap opens the post (see openNotificationTarget).
+        payload: '${kind.noun}:$groupId:$postId',
       );
     } catch (e) {
       debugPrint('Post notifications: cannot show one: $e');

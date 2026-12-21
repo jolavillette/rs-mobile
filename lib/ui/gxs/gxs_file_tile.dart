@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
+import 'package:retroshare/common/file_link_menu.dart';
 import 'package:retroshare/common/finished_download.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
@@ -118,7 +119,17 @@ class _GxsFileTileState extends State<GxsFileTile> {
     }
   }
 
-  Future<void> _shareFile() => shareDownloadedFile(_path);
+  /// Download, Copy link, Share; once downloaded Open, Copy link, Copy file,
+  /// Share.
+  Future<void> _showMenu() => showFileLinkMenu(
+        context,
+        name: widget.file.name,
+        size: widget.file.size,
+        hash: widget.file.hash,
+        path: _state == _FileState.complete ? _path : null,
+        download: _download,
+        open: _openFile,
+      );
 
   /// The file's place on the phone: the core gives its directory, or its
   /// full path.
@@ -288,8 +299,14 @@ class _GxsFileTileState extends State<GxsFileTile> {
             onPressed: _openFile,
           ),
       },
-      onTap: _state == _FileState.complete ? _openFile : null,
-      onLongPress: _state == _FileState.complete ? _shareFile : null,
+      // A tap opens a downloaded file and offers to download the others; a
+      // long press gives the menu of the link.
+      onTap: switch (_state) {
+        _FileState.complete => _openFile,
+        _FileState.absent => _confirmDownload,
+        _ => null,
+      },
+      onLongPress: _state == _FileState.unknown ? null : _showMenu,
     );
   }
 }

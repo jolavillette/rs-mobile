@@ -5,14 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:retroshare/common/image_actions.dart';
 import 'package:retroshare/common/retroshare_links.dart';
+import 'package:retroshare/common/rs_link.dart';
 import 'package:retroshare/ui/room/message_delegate.dart'
-    show FullScreenPictureViewer;
+    show FileAttachmentWidget, FullScreenPictureViewer;
 
 /// The rich text of a forum or channel post. Pictures embedded in the text
 /// are shown; links, written as links or as plain addresses, open as in a
 /// chat: a RetroShare link (forum, post, channel, room, identity) in the app,
 /// a web address in the browser. A tap on a picture shows it full screen, a
-/// long press saves or copies it.
+/// long press saves or copies it. A file link is drawn as in a chat: a tap
+/// downloads or opens the file, a long press gives its menu; another
+/// RetroShare link opens on a tap and gives Open, Copy, Share on a long
+/// press.
 class GxsBody extends StatelessWidget {
   const GxsBody(this.html, {super.key});
 
@@ -28,6 +32,41 @@ class GxsBody extends StatelessWidget {
           if (url != null) openMessageLink(context, url);
         },
         extensions: [
+          MatcherExtension(
+            matcher: (context) =>
+                context.elementName == 'a' &&
+                _fileLink(context.attributes['href']) != null,
+            builder: (context) {
+              final (name, size, hash) =
+                  _fileLink(context.attributes['href'])!;
+              return FileAttachmentWidget(
+                name: name,
+                size: size,
+                hash: hash,
+                isIncoming: true,
+              );
+            },
+          ),
+          MatcherExtension(
+            matcher: (context) =>
+                context.elementName == 'a' &&
+                isPageRetroShareLink(context.attributes['href']),
+            builder: (extension) {
+              final href = extension.attributes['href']!;
+              final text = extension.element?.text.trim() ?? '';
+              return GestureDetector(
+                onTap: () => openMessageLink(context, href),
+                onLongPress: () => showRetroShareLinkMenu(context, href),
+                child: Text(
+                  text.isEmpty ? href : text,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              );
+            },
+          ),
           TagExtension(
             tagsToExtend: {'img'},
             builder: (extensionContext) {
@@ -48,6 +87,18 @@ class GxsBody extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The name, size and hash of a RetroShare file link, or null.
+(String, int, String)? _fileLink(String? href) {
+  final link = RsLink.parse(href);
+  final hash = link?['hash'] ?? '';
+  if (link == null || !link.isFile || hash.isEmpty) return null;
+  return (
+    link.name.isEmpty ? 'Unknown file' : link.name,
+    int.tryParse(link['size'] ?? '') ?? 0,
+    hash,
+  );
 }
 
 /// A picture of a forum or channel post: full screen on a tap, save or copy
