@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:retroshare/apiUtils/stay_logged_in.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:share_plus/share_plus.dart';
@@ -24,10 +25,43 @@ class _NodeScreenState extends State<NodeScreen> {
   /// whole certificate, with the profile's PGP key.
   bool _longFormat = false;
 
+  /// Whether this device keeps the node's password.
+  bool _passwordKept = false;
+
   @override
   void initState() {
     super.initState();
     _loadRetroshareId();
+    _loadPasswordKept();
+  }
+
+  Future<void> _loadPasswordKept() async {
+    final account =
+        Provider.of<AccountCredentials>(context, listen: false).loggedinAccount;
+    if (account == null) return;
+    final kept = await storedPassword(account.locationId) != null;
+    if (mounted) setState(() => _passwordKept = kept);
+  }
+
+  /// Forgets the password kept by "Stay logged in on this device". The
+  /// switch only goes off: the app no longer has the password to keep it.
+  Future<void> _forgetPassword() async {
+    final account =
+        Provider.of<AccountCredentials>(context, listen: false).loggedinAccount;
+    if (account == null) return;
+    await forgetPassword(account.locationId);
+    final kept = await storedPassword(account.locationId) != null;
+    if (!mounted) return;
+    setState(() => _passwordKept = kept);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          kept
+              ? 'The password could not be removed.'
+              : 'Password forgotten: it is asked at the next login.',
+        ),
+      ),
+    );
   }
 
   Future<void> _loadRetroshareId() async {
@@ -139,6 +173,18 @@ class _NodeScreenState extends State<NodeScreen> {
               shown(account?.locationId),
               Icons.vpn_key,
             ),
+            if (stayLoggedInAvailable)
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                title: const Text('Stay logged in on this device'),
+                subtitle: Text(
+                  _passwordKept
+                      ? 'Turn it off to forget the password.'
+                      : 'Off: tick the box when you log in to turn it on.',
+                ),
+                value: _passwordKept,
+                onChanged: _passwordKept ? (_) => _forgetPassword() : null,
+              ),
             const SizedBox(height: 16),
             _sectionTitle(
               context,
