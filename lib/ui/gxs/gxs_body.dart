@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:retroshare/common/image_actions.dart';
+import 'package:retroshare/common/post_text.dart';
 import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/common/rs_link.dart';
 import 'package:retroshare/ui/room/message_delegate.dart'
@@ -26,7 +27,7 @@ class GxsBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return SelectionArea(
       child: Html(
-        data: linkifyHtml(html),
+        data: linkifyHtml(postTextToHtml(html)),
         shrinkWrap: true,
         onLinkTap: (url, attributes, element) {
           if (url != null) openMessageLink(context, url);
