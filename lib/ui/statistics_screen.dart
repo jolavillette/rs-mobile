@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/provider/auth.dart';
@@ -79,28 +81,50 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 
   Future<void> _refresh() async {
-    if (_requestInProgress) return;
+    if (_requestInProgress) {
+      if (kDebugMode) {
+        debugPrint('Statistics: refresh skipped, the previous one runs');
+      }
+      return;
+    }
     _requestInProgress = true;
+    final started = DateTime.now();
+    if (kDebugMode) debugPrint('Statistics: refresh starts');
     try {
       final authToken =
           Provider.of<AccountCredentials>(context, listen: false).authtoken;
       if (authToken == null) throw Exception('Not authenticated');
 
+      // Debug builds: each call's time, to tell a slow or stuck one.
+      Future<Map<String, dynamic>> timed(String path) async {
+        final callStart = DateTime.now();
+        try {
+          final answer = await rsApiCall(path, authToken: authToken);
+          if (kDebugMode) {
+            debugPrint('Statistics: $path answered in '
+                '${DateTime.now().difference(callStart).inMilliseconds} ms');
+          }
+          return answer;
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('Statistics: $path failed after '
+                '${DateTime.now().difference(callStart).inMilliseconds} ms: $e');
+          }
+          rethrow;
+        }
+      }
+
       final responses = await Future.wait([
-        rsApiCall(
-          '/rsConfig/getTotalBandwidthRates',
-          authToken: authToken,
-        ),
-        rsApiCall(
-          '/rsConfig/getCumulativeTrafficByService',
-          authToken: authToken,
-        ),
-        rsApiCall(
-          '/rsServiceControl/getOwnServices',
-          authToken: authToken,
-        ),
+        timed('/rsConfig/getTotalBandwidthRates'),
+        timed('/rsConfig/getCumulativeTrafficByService'),
+        timed('/rsServiceControl/getOwnServices'),
       ]);
       final now = DateTime.now();
+      // Debug builds only: the totals came out as zero on the phones while
+      // the core's own census read real figures (bugs.md #1).
+      if (kDebugMode) {
+        debugPrint('Statistics: totals answer ${jsonEncode(responses[0])}');
+      }
       final rawRates = responses[0]['rates'];
       if (rawRates is! Map) throw Exception('Traffic data is unavailable');
       final serviceTraffic = _parseServiceTraffic(
@@ -128,6 +152,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         _error = null;
       });
     } catch (error) {
+      if (kDebugMode) debugPrint('Statistics: refresh failed: $error');
       if (mounted) {
         setState(() {
           _loading = false;
@@ -136,6 +161,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       }
     } finally {
       _requestInProgress = false;
+      if (kDebugMode) {
+        debugPrint('Statistics: refresh done in '
+            '${DateTime.now().difference(started).inMilliseconds} ms, '
+            'shown in ${_downloadedBytes.toStringAsFixed(0)} B '
+            'out ${_uploadedBytes.toStringAsFixed(0)} B');
+      }
     }
   }
 
