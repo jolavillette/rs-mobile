@@ -16,6 +16,7 @@ import 'package:retroshare/ui/gxs/channel_post_screen.dart';
 import 'package:retroshare/ui/gxs/forum_view.dart';
 import 'package:retroshare/ui/home/add_friend_dialog.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // Links in messages: web addresses and RetroShare links, made clickable and
@@ -113,7 +114,11 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
         query['msgid'],
       );
     case 'identity':
-      return openIdentityProfile(context, query['gxsid']);
+      return openIdentityProfile(
+        context,
+        query['gxsid'],
+        groupData: query['groupdata'],
+      );
     case 'chat_room':
       return _openRoom(context, query['id'], query['name']);
     case 'person':
@@ -196,7 +201,14 @@ Future<void> _openGxsGroup(
 }
 
 /// Opens the page of the identity [gxsId], where its link can be copied.
-Future<void> openIdentityProfile(BuildContext context, String? gxsId) async {
+/// Opens the profile of the identity [gxsId]. An identity this phone does
+/// not know yet is added from the [groupData] of its link, as the desktop
+/// does: the link of an identity carries the identity itself.
+Future<void> openIdentityProfile(
+  BuildContext context,
+  String? gxsId, {
+  String? groupData,
+}) async {
   final token = _token(context);
   if (token == null) return;
   if (gxsId == null || gxsId.isEmpty) {
@@ -204,7 +216,20 @@ Future<void> openIdentityProfile(BuildContext context, String? gxsId) async {
     return;
   }
   try {
-    final details = await getIdDetails(gxsId, token);
+    var details = await getIdDetails(gxsId, token);
+    if (!details.item1 && groupData != null && groupData.isNotEmpty) {
+      if (!await _importIdentity(token, groupData)) return;
+      // The core checks the identity before it lists it.
+      for (var i = 0; i < 10 && !details.item1; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        details = await getIdDetails(gxsId, token);
+      }
+      if (!details.item1) {
+        _say('Identity added to People: it shows there once checked.');
+        return;
+      }
+      _say('Identity added to People');
+    }
     if (!context.mounted) return;
     if (!details.item1) {
       _say('This identity is not known on this phone yet.');
@@ -217,6 +242,32 @@ Future<void> openIdentityProfile(BuildContext context, String? gxsId) async {
   } catch (e) {
     _say('Cannot open this identity: $e');
   }
+}
+
+/// Adds the identity whose GXS data an identity link carries.
+Future<bool> _importIdentity(AuthToken token, String groupData) async {
+  // Radix64 has no space: a "+" read from a link as a space goes back.
+  final radix = groupData.trim().replaceAll(' ', '+');
+  try {
+    final answer = await rsApiCall(
+      '/rsIdentity/importIdentityLink',
+      authToken: token,
+      params: {'link': radix},
+    );
+    if (answer['retval'] == true) return true;
+    final error = '${answer['errMsg'] ?? ''}'.trim();
+    _say(
+      'The identity was not added: '
+      '${error.isEmpty ? 'the link is probably damaged' : error}.',
+    );
+  } catch (e) {
+    _say(
+      '$e'.contains('404')
+          ? 'This version of the core cannot add an identity from a link.'
+          : 'The identity was not added: $e',
+    );
+  }
+  return false;
 }
 
 /// The lobby id of a chat room link ("L" and 16 hexadecimal digits, as the
@@ -393,6 +444,63 @@ Future<String?> identityLink(
 
 /// The titles of the links the app copied with one, by link.
 final Map<String, String> _copiedTitles = {};
+
+enum _LinkAction { open, copy, share }
+
+/// The menu of a RetroShare link (identity, forum, channel, post, room...)
+/// on a long press: Open, Copy, Share. A tap opens it (openMessageLink).
+Future<void> showRetroShareLinkMenu(BuildContext context, String link) async {
+  final url = link.trim().replaceAll('&amp;', '&');
+  final uri = Uri.tryParse(url);
+  final kind = uri?.host.toLowerCase() ?? '';
+  final name = uri?.queryParameters['name']?.trim() ?? '';
+  final action = await showModalBottomSheet<_LinkAction>(
+    context: context,
+    builder: (sheetContext) {
+      Widget item(_LinkAction value, IconData icon, String text) => ListTile(
+            leading: Icon(icon),
+            title: Text(text),
+            onTap: () => Navigator.pop(sheetContext, value),
+          );
+      return SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                name.isEmpty ? url : name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: kind.isEmpty ? null : Text('RetroShare link: $kind'),
+            ),
+            item(_LinkAction.open, Icons.open_in_new, 'Open'),
+            item(_LinkAction.copy, Icons.link, 'Copy'),
+            item(_LinkAction.share, Icons.share, 'Share'),
+          ],
+        ),
+      );
+    },
+  );
+  if (action == null || !context.mounted) return;
+  switch (action) {
+    case _LinkAction.open:
+      openMessageLink(context, url);
+    case _LinkAction.copy:
+      await copyRetroShareLink(url, title: name.isEmpty ? null : name);
+    case _LinkAction.share:
+      await SharePlus.instance.share(ShareParams(text: url));
+  }
+}
+
+/// Whether [link] is a RetroShare link that opens a page (not a file, which
+/// has its own menu).
+bool isPageRetroShareLink(String? link) {
+  final uri = Uri.tryParse(link?.trim() ?? '');
+  if (uri == null || uri.scheme.toLowerCase() != 'retroshare') return false;
+  return !{'file', 'extra', 'collection'}.contains(uri.host.toLowerCase());
+}
 
 /// Puts [link] in the clipboard, to paste it in a chat, a room or a post.
 /// With a [title], the link pasted in a message of this app goes as the
