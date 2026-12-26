@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:html/parser.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/badge_helper.dart';
+import 'package:retroshare/common/chat_receipts.dart';
 import 'package:retroshare/common/notifications.dart';
 import 'package:retroshare/model/app_life_cycle_state.dart';
 import 'package:retroshare/provider/friend_location.dart';
@@ -27,7 +28,7 @@ Future<void> registerChatEvent(
   BuildContext context,
   AuthToken authToken,
 ) async {
-  await eventsRegisterChatMessage(
+  await ChatReceipts.instance.registerChatEvents(
     listenCb: (var json, ChatMessage? msg) {
       if (handleRoomHistoryEvent(json)) return;
       if (_isLobbyInvite(json)) {
