@@ -247,7 +247,10 @@ Future<void> showChatNotification(
   const platformChannelSpecifics =
       NotificationDetails(android: androidPlatformChannelSpecifics);
   await flutterLocalNotificationsPlugin.show(
-    id: int.tryParse(chatId) ?? 0,
+    // One notification per chat: with the id of the message's peer, every
+    // room and distant chat had 0, each message replaced the one of any
+    // other chat.
+    id: (target ?? chatId).hashCode & 0x7fffffff,
     title: title,
     body: body,
     notificationDetails: platformChannelSpecifics,
