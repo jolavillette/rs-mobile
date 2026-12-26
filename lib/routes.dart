@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/ui/about_retroshare_screen.dart';
 import 'package:retroshare/ui/about_screen.dart';
+import 'package:retroshare/ui/app_update_screen.dart';
 import 'package:retroshare/ui/appearance_screen.dart';
 import 'package:retroshare/ui/add_friend/add_friend_screen.dart';
 import 'package:retroshare/ui/change_identity_screen.dart';
@@ -174,6 +175,8 @@ class RouteGenerator {
         return MaterialPageRoute(builder: (_) => const ChatSettingsScreen());
       case '/about':
         return MaterialPageRoute(builder: (_) => const AboutRetroShareScreen());
+      case '/app_update':
+        return MaterialPageRoute(builder: (_) => const AppUpdateScreen());
       case '/appearance':
         return MaterialPageRoute(builder: (_) => const AppearanceScreen());
       case '/web_help':
