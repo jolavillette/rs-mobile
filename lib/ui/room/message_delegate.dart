@@ -814,9 +814,12 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
 
         final fileExists = fullPath.isNotEmpty && File(fullPath).existsSync();
 
-        if (downloadStatus == 1 ||
-            downloadStatus == 4 ||
-            (downloadStatus == 0 && fileExists)) {
+        // Complete only while the file is there: deleted (Preferences >
+        // Files), it can be downloaded again.
+        if ((downloadStatus == 1 ||
+                downloadStatus == 4 ||
+                downloadStatus == 0) &&
+            fileExists) {
           final wasCompleted = _isCompleted;
           final wasChecking = _isChecking;
 
@@ -886,12 +889,13 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
           // A failed transfer (FT_STATE_FAILED) may be a finished file the
           // core forgot; a paused one (FT_STATE_PAUSED) stays paused.
           if (downloadStatus != 6 && await _foundFinished()) return;
+          final deleted = downloadStatus == 1 || downloadStatus == 4;
           if (mounted) {
             setState(() {
               _isChecking = false;
               _isDownloading = false;
               _isCompleted = false;
-              _statusText = 'Paused/Failed';
+              _statusText = deleted ? '' : 'Paused/Failed';
             });
           }
           _statusTimer?.cancel();
