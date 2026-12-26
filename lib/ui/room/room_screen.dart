@@ -173,7 +173,12 @@ class RoomScreenState extends State<RoomScreen>
       case 1: // TUNNEL_DN
         return (Colors.amber, 'Tunnel is pending');
       case 3: // REMOTELY_CLOSED
-        return (Colors.red, 'Your partner closed the conversation');
+        return (
+          Colors.red,
+          'Your partner closed the conversation. Write to reopen it',
+        );
+      case 4: // PAUSED
+        return (Colors.amber, 'Paused to save battery. Write to reopen it');
       default:
         return (Colors.grey, 'Remote status unknown');
     }
