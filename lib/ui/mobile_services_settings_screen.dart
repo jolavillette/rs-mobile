@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/mobile_services.dart';
+import 'package:retroshare/apiUtils/post_notifications.dart';
 import 'package:retroshare/apiUtils/service_ids.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/ui/manual/manual_screen.dart';
@@ -200,7 +201,10 @@ class _MobileServicesSettingsScreenState
                 ),
                 _section(
                   'Off unless you turn them on',
-                  [for (final s in withPage) _serviceSwitch(s)],
+                  [
+                    for (final s in withPage) _serviceSwitch(s),
+                    const PostNotificationsSwitch(),
+                  ],
                 ),
                 _section(
                   'No page in the app',
