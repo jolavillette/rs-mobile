@@ -202,16 +202,15 @@ class PostNotifier {
   }
 }
 
-/// The switch of the post notifications, for the Services page.
-class PostNotificationsSwitch extends StatefulWidget {
-  const PostNotificationsSwitch({super.key});
+/// The switch of the post notifications, for Preferences, Forums and channels.
+class PostNotificationsCard extends StatefulWidget {
+  const PostNotificationsCard({super.key});
 
   @override
-  State<PostNotificationsSwitch> createState() =>
-      _PostNotificationsSwitchState();
+  State<PostNotificationsCard> createState() => _PostNotificationsCardState();
 }
 
-class _PostNotificationsSwitchState extends State<PostNotificationsSwitch> {
+class _PostNotificationsCardState extends State<PostNotificationsCard> {
   bool? _on;
   bool _busy = false;
 
@@ -250,23 +249,48 @@ class _PostNotificationsSwitchState extends State<PostNotificationsSwitch> {
 
   @override
   Widget build(BuildContext context) {
-    return SwitchListTile(
-      secondary: _busy
-          ? const SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.notifications_active_outlined),
-      title: const Text('Notify new posts'),
-      subtitle: const Text(
-        'A notification for each new post of the forums and channels you '
-        'follow, also while the app is in the background: the friend that '
-        'serves this phone then wakes it up for each of them. Needs Forums '
-        'or Channels on.',
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: theme.colorScheme.outlineVariant.withAlpha(128),
+        ),
       ),
-      value: _on ?? false,
-      onChanged: _busy || _on == null ? null : _set,
+      color: theme.colorScheme.surfaceContainerHighest.withAlpha(50),
+      child: SwitchListTile(
+        title: const Text(
+          'Notify new posts',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: const Text(
+          'A notification for each new post of the forums and channels you '
+          'follow, also while the app is in the background: the friend that '
+          'serves this phone then wakes it up for each of them. Needs Forums '
+          'or Channels on, in the services of the node.',
+        ),
+        value: _on ?? false,
+        activeThumbColor: theme.colorScheme.primary,
+        onChanged: _busy || _on == null ? null : _set,
+        secondary: _busy
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.teal.withAlpha(30),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.notifications_active_outlined,
+                  color: Colors.teal,
+                ),
+              ),
+      ),
     );
   }
 }
