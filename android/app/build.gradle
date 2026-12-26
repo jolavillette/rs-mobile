@@ -83,8 +83,25 @@ android {
         buildConfig true
     }
 
+    // The name the app shows in the launcher, and through it in the app
+    // (AppBrand): RetroShare, unless the build says otherwise with
+    // RS_APP_BRAND, given to Flutter (--dart-define=RS_APP_BRAND=RhizoLink)
+    // or in the environment. The RhizoLink builds pass RhizoLink; the
+    // application id and the key stay the same for both.
+    def appBrand = System.getenv("RS_APP_BRAND") ?: "RetroShare"
+    def dartDefines = project.findProperty("dart-defines")
+    if (dartDefines) {
+        for (encoded in dartDefines.toString().split(",")) {
+            def define = new String(encoded.decodeBase64(), "UTF-8")
+            if (define.startsWith("RS_APP_BRAND=")) {
+                appBrand = define.substring("RS_APP_BRAND=".length())
+            }
+        }
+    }
+
     defaultConfig {
         applicationId "org.rhizolink.app"
+        manifestPlaceholders += [appLabel: appBrand]
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 28
@@ -124,6 +141,7 @@ android {
                 applicationIdSuffix ".debug"
             }
             buildConfigField "int", "JSON_API_PORT", "9093"
+            manifestPlaceholders += [appLabel: appBrand + " Debug"]
         }
         release {
             signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug

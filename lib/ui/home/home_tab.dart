@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:retroshare/common/app_brand.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/provider/friend_requests.dart';
@@ -133,11 +134,11 @@ class _HomeTabState extends State<HomeTab> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: 'RETRO',
+                        text: AppBrand.wordLeft,
                         style: TextStyle(color: rs.brand),
                       ),
                       TextSpan(
-                        text: 'SHARE',
+                        text: AppBrand.wordRight,
                         style: TextStyle(color: rs.ink),
                       ),
                     ],
