@@ -11,6 +11,7 @@ import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/common/chat_receipts.dart';
+import 'package:retroshare/common/file_link_menu.dart';
 import 'package:retroshare/common/finished_download.dart';
 import 'package:retroshare/common/image_actions.dart';
 import 'package:retroshare/common/nickname_color.dart';
@@ -919,7 +920,7 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
     }
   }
 
-  static const _downloadedText = 'Downloaded · long press to save or share';
+  static const _downloadedText = 'Downloaded · long press for more';
 
   /// The core does not know the file, or its transfer failed: the core
   /// forgets a finished transfer when it restarts (each update of the app),
@@ -1151,6 +1152,7 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
         children: [
           GestureDetector(
             onTap: _openFile,
+            onLongPress: _showMenu,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minWidth: 160,
@@ -1242,24 +1244,29 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
     final textColor = isDark ? Colors.white : Colors.black87;
     final subTextColor = isDark ? Colors.white70 : Colors.black54;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: cardBgColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildActionButton(theme),
-          const SizedBox(width: 12),
-          Flexible(
-            child: GestureDetector(
-              onTap: _isCompleted ? _openFile : null,
-              onLongPress:
-                  _isCompleted ? () => shareDownloadedFile(_localPath) : null,
-              behavior: HitTestBehavior.opaque,
+    // A tap opens a downloaded file and offers to download the others; a
+    // long press gives the menu of the link.
+    return GestureDetector(
+      onTap: _isCompleted
+          ? _openFile
+          : (_isDownloading || _isChecking)
+              ? null
+              : _confirmDownload,
+      onLongPress: _isChecking ? null : _showMenu,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: cardBgColor,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildActionButton(theme),
+            const SizedBox(width: 12),
+            Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -1284,24 +1291,36 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
                 ],
               ),
             ),
-          ),
-          if (_isCompleted) ...[
-            if (_isMediaFile(widget.name)) ...[
-              const SizedBox(width: 12),
-              IconButton(
-                icon: const Icon(Icons.photo_library_outlined, size: 20),
-                color: textColor,
-                tooltip: 'Save to Gallery',
-                onPressed: _saveToGallery,
-                constraints: const BoxConstraints(),
-                padding: EdgeInsets.zero,
-              ),
+            if (_isCompleted) ...[
+              if (_isMediaFile(widget.name)) ...[
+                const SizedBox(width: 12),
+                IconButton(
+                  icon: const Icon(Icons.photo_library_outlined, size: 20),
+                  color: textColor,
+                  tooltip: 'Save to Gallery',
+                  onPressed: _saveToGallery,
+                  constraints: const BoxConstraints(),
+                  padding: EdgeInsets.zero,
+                ),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }
+
+  /// Download, Copy link, Share; once downloaded Open, Copy link, Copy file,
+  /// Share.
+  Future<void> _showMenu() => showFileLinkMenu(
+        context,
+        name: widget.name,
+        size: widget.size,
+        hash: widget.hash,
+        path: _isCompleted ? _localPath : null,
+        download: _startDownload,
+        open: _openFile,
+      );
 
   Widget _buildActionButton(ThemeData theme) {
     if (_isChecking) {
@@ -1315,7 +1334,6 @@ class _FileAttachmentWidgetState extends State<FileAttachmentWidget> {
     if (_isCompleted) {
       return GestureDetector(
         onTap: _openFile,
-        onLongPress: () => shareDownloadedFile(_localPath),
         child: CircleAvatar(
           radius: 18,
           backgroundColor: Colors.white,
