@@ -53,6 +53,14 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- The app opens the links it is given itself. Flutter's own deep
+                 linking (on by default) would also hand each link to the
+                 Navigator as a route name, which RouteGenerator does not know:
+                 an "Error" page left behind, or the only page at a cold start. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
