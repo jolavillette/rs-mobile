@@ -15,7 +15,7 @@ class StatisticsScreen extends StatefulWidget {
 }
 
 /// The columns of the table by service, which can sort it.
-enum _Column { receivedRate, sentRate, received, sent }
+enum _Column { name, receivedRate, sentRate, received, sent }
 
 class _StatisticsScreenState extends State<StatisticsScreen> {
   static const _friendlyServiceNames = <int, String>{
@@ -208,14 +208,19 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     return result;
   }
 
+  /// The services sorted by [_sortBy]: names A to Z (case ignored), figures
+  /// largest first.
   List<_ServiceTraffic> get _sortedServices {
-    double key(_ServiceTraffic t) => switch (_sortBy) {
-          _Column.receivedRate => t.receivedRate ?? -1,
-          _Column.sentRate => t.sentRate ?? -1,
-          _Column.received => t.receivedBytes,
-          _Column.sent => t.sentBytes,
+    int byFigure(double a, double b) => b.compareTo(a);
+    int compare(_ServiceTraffic a, _ServiceTraffic b) => switch (_sortBy) {
+          _Column.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          _Column.receivedRate =>
+            byFigure(a.receivedRate ?? -1, b.receivedRate ?? -1),
+          _Column.sentRate => byFigure(a.sentRate ?? -1, b.sentRate ?? -1),
+          _Column.received => byFigure(a.receivedBytes, b.receivedBytes),
+          _Column.sent => byFigure(a.sentBytes, b.sentBytes),
         };
-    return [..._serviceTraffic]..sort((a, b) => key(b).compareTo(key(a)));
+    return [..._serviceTraffic]..sort(compare);
   }
 
   // Speeds and amounts are measures: always two decimals, zero included.
@@ -380,25 +385,30 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           ),
         );
 
-    Widget header(String text, _Column column, Color color) {
+    // A column title: a tap sorts the table by that column; the sorting one
+    // is in bold with its order, ▴ for names A to Z, ▾ for figures largest
+    // first.
+    Widget title(String text, _Column column, Color color) {
       final selected = _sortBy == column;
-      return figure(
-        InkWell(
-          onTap: () => setState(() => _sortBy = column),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              selected ? '$text ▾' : text,
-              maxLines: 1,
-              style: small?.copyWith(
-                color: color,
-                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-              ),
+      final order = column == _Column.name ? '▴' : '▾';
+      return InkWell(
+        onTap: () => setState(() => _sortBy = column),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            selected ? '$text $order' : text,
+            maxLines: 1,
+            style: small?.copyWith(
+              color: color,
+              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
             ),
           ),
         ),
       );
     }
+
+    Widget header(String text, _Column column, Color color) =>
+        figure(title(text, column, color));
 
     Widget cell(String text) => figure(
           Text(
@@ -424,7 +434,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               children: [
                 Expanded(
                   flex: 6,
-                  child: Text('Service', style: small?.copyWith(color: dim)),
+                  child: title('Service', _Column.name, dim),
                 ),
                 header('↓ kB/s', _Column.receivedRate, Colors.green),
                 header('↑ kB/s', _Column.sentRate, Colors.blue),
