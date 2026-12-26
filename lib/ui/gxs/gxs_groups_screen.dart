@@ -6,6 +6,7 @@ import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/apiUtils/mobile_services.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
+import 'package:retroshare/ui/gxs/gxs_group_menu.dart';
 
 /// The forums, or the channels: those this phone is subscribed to, then,
 /// folded, those only the friends that serve it are subscribed to. While the
@@ -99,6 +100,20 @@ class _GxsGroupsScreenState extends State<GxsGroupsScreen> {
         ),
       ),
     );
+    await _load();
+  }
+
+  Future<void> _unsubscribe(GxsGroup group) async {
+    final content = _content;
+    if (content == null) return;
+    if (!await confirmUnsubscribe(context, widget.kind, name: group.name)) {
+      return;
+    }
+    try {
+      await content.subscribe(group.id, false);
+    } catch (error) {
+      debugPrint('${widget.kind.title}: could not unsubscribe: $error');
+    }
     await _load();
   }
 
@@ -279,6 +294,8 @@ class _GxsGroupsScreenState extends State<GxsGroupsScreen> {
       ),
       subtitle: details.isEmpty ? null : Text(details),
       onTap: () => _open(group),
+      // A long press on a subscribed one offers to leave it.
+      onLongPress: group.subscribed ? () => _unsubscribe(group) : null,
     );
   }
 }
