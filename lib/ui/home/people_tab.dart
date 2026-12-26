@@ -272,7 +272,11 @@ class _PeopleTabState extends State<PeopleTab> {
           return ListTile(
             leading: IdentityAvatar(identity: identity),
             title: Text(identity.name ?? identity.mId),
-            subtitle: Text(_identityKind(identity, friendNames)),
+            // My contacts need no reminder of who they are: the line only
+            // helps in the list of every identity.
+            subtitle: _filter == _Filter.contacts
+                ? null
+                : Text(_identityKind(identity, friendNames)),
             onTap: () => widget.open('/profile', arguments: {'id': identity}),
             trailing: PopupMenuButton<String>(
               tooltip: 'Actions',
