@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_changes.dart';
+import 'package:retroshare/common/retroshare_links.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
@@ -35,9 +36,12 @@ class _Row {
 /// threaded with the threads of the latest answers first. The view chosen is
 /// kept. A tap opens the post.
 class ForumViewScreen extends StatefulWidget {
-  const ForumViewScreen({required this.group, super.key});
+  const ForumViewScreen({required this.group, this.openPostId, super.key});
 
   final GxsGroup group;
+
+  /// A post to open once the forum is read: the one a RetroShare link names.
+  final String? openPostId;
 
   @override
   State<ForumViewScreen> createState() => _ForumViewScreenState();
@@ -71,6 +75,7 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
 
   final Set<String> _namesWanted = {};
   bool _namesPlanned = false;
+  bool _linkedPostOpened = false;
 
   @override
   void initState() {
@@ -122,6 +127,12 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
         _error = null;
         _loading = false;
       });
+      final linked = widget.openPostId;
+      if (linked != null && !_linkedPostOpened) {
+        _linkedPostOpened = true;
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => _openLinkedPost(linked));
+      }
     } catch (error) {
       debugPrint('Forum ${widget.group.id}: $error');
       if (!mounted) return;
@@ -250,6 +261,35 @@ class _ForumViewScreenState extends State<ForumViewScreen> {
     }
     if (mounted) setState(() => _busy = false);
     await _load();
+  }
+
+  /// Opens the post a RetroShare link named, over the forum page.
+  Future<void> _openLinkedPost(String postId) async {
+    final content = _content;
+    final names = _names;
+    if (content == null || names == null || !mounted) return;
+    final index = _posts.indexWhere(
+      (post) => post.id == postId || post.origId == postId,
+    );
+    if (index < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This post is not on this phone yet.')),
+      );
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ForumPostScreen(
+          groupId: widget.group.id,
+          posts: _posts,
+          index: index,
+          content: content,
+          names: names,
+        ),
+      ),
+    );
+    if (mounted) setState(_count);
   }
 
   /// Opens a post; the page can go on to the rows before and after it.
@@ -569,6 +609,29 @@ class _ForumPostScreenState extends State<ForumPostScreen> {
     }
   }
 
+  /// The author and the date; the author opens the identity page, where its
+  /// link can be copied.
+  Widget _byline(BuildContext context, GxsPostMeta post) {
+    final style = TextStyle(fontSize: RsScale.tMeta, color: context.rs.inkDim);
+    final date = gxsDateTime(post.published);
+    final name = Text(widget.names.nameOf(post.authorId), style: style);
+    return Wrap(
+      children: [
+        if (widget.names.identityOf(post.authorId) == null)
+          name
+        else
+          GestureDetector(
+            onTap: () => openIdentityProfile(context, post.authorId),
+            child: Text(
+              widget.names.nameOf(post.authorId),
+              style: style.copyWith(decoration: TextDecoration.underline),
+            ),
+          ),
+        if (date.isNotEmpty) Text(' · $date', style: style),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final rs = context.rs;
@@ -579,6 +642,23 @@ class _ForumPostScreenState extends State<ForumPostScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(post.title.isEmpty ? '(no title)' : post.title),
+        actions: [
+          PopupMenuButton<bool>(
+            tooltip: 'Copy link',
+            icon: const Icon(Icons.link),
+            onSelected: (asText) => copyGxsLink(
+              widget.content,
+              widget.groupId,
+              postId: post.id,
+              postTitle: post.title,
+              asText: asText,
+            ),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: false, child: Text('Copy link')),
+              PopupMenuItem(value: true, child: Text('Copy link as text')),
+            ],
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(RsScale.s4),
@@ -591,13 +671,7 @@ class _ForumPostScreenState extends State<ForumPostScreen> {
               color: rs.ink,
             ),
           ),
-          Text(
-            [
-              widget.names.nameOf(post.authorId),
-              gxsDateTime(post.published),
-            ].where((text) => text.isNotEmpty).join(' · '),
-            style: TextStyle(fontSize: RsScale.tMeta, color: rs.inkDim),
-          ),
+          _byline(context, post),
           const SizedBox(height: RsScale.s3),
           if (post.missing)
             Text(
