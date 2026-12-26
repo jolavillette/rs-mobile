@@ -117,13 +117,7 @@ class _ChannelPostScreenState extends State<ChannelPostScreen> {
         if (thumbnail != null)
           Padding(
             padding: const EdgeInsets.only(top: RsScale.s3),
-            child: Image.memory(
-              thumbnail,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              errorBuilder: (context, error, stackTrace) =>
-                  const SizedBox.shrink(),
-            ),
+            child: GxsPicture(thumbnail, hideWhenBroken: true),
           ),
         if (post.body.trim().isNotEmpty)
           GxsBody(post.body)

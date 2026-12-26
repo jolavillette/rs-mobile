@@ -6,6 +6,7 @@ import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
+import 'package:retroshare/ui/circles_list.dart';
 import 'package:retroshare/ui/identities/own_identities_list.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart' show Chat, Identity;
 
@@ -29,7 +30,8 @@ class PeopleTab extends StatefulWidget {
 enum _Filter {
   own('My Identities', Icons.person_outline),
   contacts('Contacts', Icons.people_outline),
-  all('All Users', Icons.groups_outlined);
+  all('All Users', Icons.groups_outlined),
+  circles('Circles', Icons.group_work_outlined);
 
   const _Filter(this.label, this.icon);
 
@@ -187,7 +189,9 @@ class _PeopleTabState extends State<PeopleTab> {
         Expanded(
           child: _filter == _Filter.own
               ? OwnIdentitiesList(open: widget.open, search: _search)
-              : _identityList(context, roomChat),
+              : _filter == _Filter.circles
+                  ? CirclesList(search: _search)
+                  : _identityList(context, roomChat),
         ),
       ],
     );

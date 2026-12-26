@@ -111,6 +111,11 @@ identities your node knows of, met in chat rooms, forums and channels.
 - **Add to contacts** keeps an identity in your contacts.
 - **Start chat** opens a distant chat with an identity: an encrypted
   conversation through the network, without being friends.
+- **Circles**, beside the identities, lists the circles your friends sent
+  and what your identity is in each. **Sync**, above the list, or pulling
+  the list down asks the friends online for their circles at once. A circle
+  you are invited to opens with **Accept**. One that does not come: Reset
+  sync in Preferences, Forums and channels.
 ''',
   'chats': '''
 # Chat
@@ -198,6 +203,25 @@ the posts of those you subscribe to. The app reads them; it does not post.
 Both services are off at first: synchronizing them costs data, battery and
 storage, channels most of all. Each page has a button to turn its service
 on; [Permissions](permissions.md) turns them off again.
+
+New posts come from your friends by themselves. Pulling a list, a forum or
+a channel down asks the friends online for news at once; RetroShare does it
+for a whole service, so one forum pulled down asks about every forum you
+follow. **Sync all**, above the lists, asks for the forums and the channels
+together.
+
+**Unsubscribe**: in the menu (⋮) of a forum or a channel, or by a long
+press on it in the list.
+
+**Auto download...**, in the menu of a subscribed channel, downloads the
+files of its new posts by themselves. Preferences, Forums and channels sets
+the largest file downloaded this way (200 MB at first) and whether the
+files wait for Wi-Fi (on at first).
+
+**Reset sync**, in Preferences, Forums and channels, makes the friends
+online send their whole lists of forums, channels, posts, circles and
+identities again, and the phone asks for what it lacks: for a post or a
+circle that does not come. It uses more data than a usual sync.
 ''',
   'homes': '''
 # Bases
@@ -255,7 +279,8 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
   relays the tunnels and searches of other nodes.
 - **Chats**: see [Chat settings](chat-settings.md).
 - **Forums and channels**: **Notify new posts**, a notification for each
-  new post of the forums and channels you follow, also in the background.
+  new post of the forums and channels you follow, also in the background;
+  the limits of the channels' auto download; Reset sync.
 - **Appearance**: the theme, light, dark or the one of the device.
 - **Permissions**: the services of the node, see
   [Permissions](permissions.md).
@@ -306,6 +331,10 @@ groups:
   versions with your friends. Turned off, the phone no longer learns its
   friends' new addresses nor tells them its own, a friend added with a short
   ID stays unverified, and the friends' versions are no longer shown.
+  **Circles** brings your friends' circles and your membership requests.
+  Turned off, circle links do not open, the Circles page of People stays
+  empty, and the forums and channels restricted to a circle never reach the
+  phone.
 - **Off unless you turn them on**: **Forums** and **Channels**. The app shows
   them, but keeping them up to date uses processor, data, battery and
   storage. They stay off until you turn them on, here or from their page.
