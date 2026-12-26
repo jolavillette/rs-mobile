@@ -102,8 +102,8 @@ const switchableServices = <MobileService>[
     offWarning: 'Without it this phone no longer learns the new addresses of '
         'your friends, nor tells them its own: it reaches a friend only at '
         'the addresses it already knows. A friend added with a short '
-        'RetroShare ID stays unverified, since its key comes through this '
-        "service. The friends' RetroShare version is no longer shown.",
+        'RhizoLink ID stays unverified, since its key comes through this '
+        "service. The friends' version is no longer shown.",
   ),
 ];
 

@@ -24,14 +24,23 @@ class RetroShareServiceAndroid : RsService() {
 
     private var wakeLock: PowerManager.WakeLock? = null
 
+    // The application's name as the launcher shows it: RhizoLink, or
+    // RhizoLink Debug for the debug build.
+    private val appName: String
+        get() = applicationInfo.loadLabel(packageManager).toString()
+
     companion object {
         const val ACTION_SHUTDOWN = "SHUTDOWN"
         const val CHANNEL_ID = "cc.retroshare.retroshare/retroshare"
 
-        // The permanent notification's channel. Android does not let an
-        // application change a channel it created, so the channel without
-        // a badge has its own name and the first one is removed.
-        const val SERVICE_CHANNEL_ID = "cc.retroshare.retroshare/service"
+        // The channel of the notification that a foreground service must
+        // show. Android does not let an application change a channel it
+        // created: each change of its settings takes a new id, and the
+        // older channels are removed.
+        const val SERVICE_CHANNEL_ID = "cc.retroshare.retroshare/service-min"
+        private val OLD_SERVICE_CHANNEL_IDS = listOf(
+            "cc.retroshare.retroshare/service",
+        )
         private const val WAKELOCK_TAG = "RetroShareServiceAndroid:Wakelock"
 
         // MobileLink keep-alive while the phone sleeps.
@@ -86,24 +95,32 @@ class RetroShareServiceAndroid : RsService() {
     @SuppressLint("WakelockTimeout")
     override fun onCreate() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Android requires a notification while the service runs. It is
+            // as discreet as Android allows: no sound, no icon in the status
+            // bar, folded at the bottom of the notifications, no number on
+            // the application's icon. The user can swipe it away, or turn
+            // the channel off in the system settings: the service goes on.
             val channel = NotificationChannel(
                 SERVICE_CHANNEL_ID,
-                "RetroShare Service Channel",
-                NotificationManager.IMPORTANCE_DEFAULT,
+                "$appName in the background",
+                NotificationManager.IMPORTANCE_MIN,
             )
-            // This notification is always there: it must not count on the
-            // application's icon, where the number is for unread messages.
             channel.setShowBadge(false)
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).apply {
                 createNotificationChannel(channel)
                 deleteNotificationChannel(CHANNEL_ID)
+                OLD_SERVICE_CHANNEL_IDS.forEach { deleteNotificationChannel(it) }
             }
         }
 
         val notification = NotificationCompat.Builder(this, SERVICE_CHANNEL_ID)
-            .setContentTitle("RetroShare")
-            .setContentText("RetroShare works in the background.")
+            .setContentTitle(appName)
+            .setContentText("Connected to your friends.")
             .setSmallIcon(R.drawable.ic_stat_retroshare)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setSilent(true)
+            .setOngoing(false)
+            .setShowWhen(false)
             .build()
 
         wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
