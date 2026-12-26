@@ -14,7 +14,16 @@ class ChatLobby with ChangeNotifier {
 
   List<VisibleChatLobbyRecord> get unSubscribedlist => _unsubscribedlist;
 
-  Future<void> checkForNewInvites() async {
+  Future<void> _invitesChecks = Future.value();
+
+  /// Reads the pending room invitations and notifies the new ones. The checks
+  /// run one after the other: the home, the room list and the live events ask
+  /// for them at the same time, and two checks at once could both notify the
+  /// same invitation.
+  Future<void> checkForNewInvites() =>
+      _invitesChecks = _invitesChecks.then((_) => _checkForNewInvites());
+
+  Future<void> _checkForNewInvites() async {
     if (authToken.username.isEmpty) return;
     try {
       final invites = await RsMsgs.getPendingChatLobbyInvites(authToken);
