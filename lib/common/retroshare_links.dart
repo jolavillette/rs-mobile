@@ -291,8 +291,10 @@ Future<void> openIdentityProfile(
     var details = await getIdDetails(gxsId, token);
     if (!details.item1 && groupData != null && groupData.isNotEmpty) {
       if (!await _importIdentity(token, groupData)) return;
-      // The core checks the identity before it lists it.
-      for (var i = 0; i < 10 && !details.item1; i++) {
+      // The core checks the identity before it lists it: 5 s on the clock,
+      // getIdDetails itself waits up to 2 s for it.
+      final end = DateTime.now().add(const Duration(seconds: 5));
+      while (!details.item1 && DateTime.now().isBefore(end)) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
         details = await getIdDetails(gxsId, token);
       }
@@ -335,7 +337,10 @@ Future<Identity?> _askFriendsForIdentity(AuthToken token, String gxsId) async {
   } catch (e) {
     debugPrint('requestIdentity $gxsId: $e');
   }
-  for (var i = 0; i < 15; i++) {
+  // getIdDetails itself waits up to 2 s for an identity the core does not
+  // know: the 30 s are counted on the clock, not in rounds.
+  final end = DateTime.now().add(const Duration(seconds: 30));
+  while (DateTime.now().isBefore(end)) {
     await Future<void>.delayed(const Duration(seconds: 2));
     final details = await getIdDetails(gxsId, token);
     if (details.item1) return details.item2;
