@@ -85,14 +85,11 @@ class RsLink {
   String? get notInApp => switch (kind) {
         'file' || 'extra' || 'certificate' || 'person' || 'identity' => null,
         'forum' || 'channel' || 'chat_room' => null,
+        'collection' || 'message' || 'circle' || 'posted' => null,
         'public_msg' || 'private_chat' =>
           'This is an old RetroShare link, no longer used.',
-        'collection' => 'The app cannot download file collections yet.',
-        'circle' => 'The app has no page for circles yet.',
-        'posted' => 'The app has no page for boards yet.',
         'wire' => 'The app has no page for The Wire.',
         'search' => 'The app cannot search for files yet.',
-        'message' => 'The app cannot write messages yet.',
         _ => kind.isEmpty
             ? 'This link names nothing the app knows.'
             : 'The app does not know "$kind" links.',

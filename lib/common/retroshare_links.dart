@@ -8,15 +8,19 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/apiUtils/gxs_sync.dart';
+import 'package:retroshare/common/collection_link.dart';
 import 'package:retroshare/common/rs_link.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare/provider/room.dart';
 import 'package:retroshare/provider/subscribed.dart';
+import 'package:retroshare/ui/board_screen.dart';
+import 'package:retroshare/ui/circle_link_screen.dart';
 import 'package:retroshare/ui/gxs/channel_post_screen.dart';
 import 'package:retroshare/ui/gxs/forum_view.dart';
 import 'package:retroshare/ui/home/add_friend_dialog.dart';
+import 'package:retroshare/ui/room/messages_tab.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -94,9 +98,9 @@ void openMessageLink(BuildContext context, String link) {
 void _say(String message) => unawaited(Fluttertoast.showToast(msg: message));
 
 /// The kinds of RetroShare links of the desktop (RetroShareLink.cpp) that
-/// open a page here: forum, channel, identity, chat room and person; file
-/// and extra are drawn as attachments, certificate adds a friend. The other
-/// kinds say why they do not open (RsLink.notInApp).
+/// open here: forum, channel, identity, chat room, person, collection,
+/// message, circle and posted (boards); file and extra are drawn as
+/// attachments, certificate adds a friend. The other kinds say why they do not open (RsLink.notInApp).
 Future<void> _openRetroShareLink(BuildContext context, String url) async {
   final link = RsLink.parse(url);
   if (link == null) return;
@@ -125,6 +129,28 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
       return _openRoom(context, link['id'], link['name']);
     case 'person':
       return _openPerson(context, link['hash'], link['name']);
+    case 'collection':
+      final token = _token(context);
+      if (token == null) return;
+      return openCollectionLink(context, token, link.url, link.name);
+    case 'message':
+      return _openMessageLink(context, link['id'], link['subject']);
+    case 'posted':
+      return openBoardLink(context, link['id'], link.name, link['msgid']);
+    case 'circle':
+      final id = (link['id'] ?? '').trim();
+      if (id.isEmpty) {
+        _say('This link is incomplete: it names no circle.');
+        return;
+      }
+      unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CircleLinkScreen(circleId: id, name: link.name),
+          ),
+        ),
+      );
+      return;
   }
   _say(link.notInApp ?? 'The app cannot open this link yet.');
 }
@@ -278,20 +304,8 @@ Future<void> openIdentityProfile(
     } else if (!details.item1) {
       // A link without the identity: the friends online that have it send
       // it.
-      _say('Asking your friends for it...');
-      try {
-        await rsApiCall(
-          '/rsIdentity/requestIdentity',
-          authToken: token,
-          params: {'id': gxsId},
-        );
-      } catch (e) {
-        debugPrint('requestIdentity $gxsId: $e');
-      }
-      for (var i = 0; i < 15 && !details.item1; i++) {
-        await Future<void>.delayed(const Duration(seconds: 2));
-        details = await getIdDetails(gxsId, token);
-      }
+      final found = await _askFriendsForIdentity(token, gxsId);
+      if (found != null) details = (item1: true, item2: found);
     }
     if (!context.mounted) return;
     if (!details.item1) {
@@ -305,6 +319,137 @@ Future<void> openIdentityProfile(
   } catch (e) {
     _say('Cannot open this identity: $e');
   }
+}
+
+/// Asks the friends online for the identity [gxsId] this phone does not know
+/// (rsIdentity/requestIdentity), then looks for it every 2 s for 30 s. Null
+/// when none of them sent it.
+Future<Identity?> _askFriendsForIdentity(AuthToken token, String gxsId) async {
+  _say('Asking your friends for it...');
+  try {
+    await rsApiCall(
+      '/rsIdentity/requestIdentity',
+      authToken: token,
+      params: {'id': gxsId},
+    );
+  } catch (e) {
+    debugPrint('requestIdentity $gxsId: $e');
+  }
+  for (var i = 0; i < 15; i++) {
+    await Future<void>.delayed(const Duration(seconds: 2));
+    final details = await getIdDetails(gxsId, token);
+    if (details.item1) return details.item2;
+  }
+  return null;
+}
+
+/// A message link (retroshare://message?id=&subject=) asks to write a
+/// message to a friend's node or to an identity. The app has no mailbox:
+/// after a warning, it opens the chat with that node, or a private chat with
+/// that identity, the subject already in the message box.
+Future<void> _openMessageLink(
+  BuildContext context,
+  String? id,
+  String? subject,
+) async {
+  final token = _token(context);
+  if (token == null) return;
+  final to = (id ?? '').trim().toLowerCase();
+  if (to.isEmpty) {
+    _say('This link is incomplete: it names no one to write to.');
+    return;
+  }
+  final topic = (subject ?? '').trim();
+  final identities = Provider.of<Identities>(context, listen: false);
+  final roomChat = Provider.of<RoomChatLobby>(context, listen: false);
+  final location = Provider.of<FriendLocations>(context, listen: false)
+      .friendlist
+      .firstWhereOrNull((l) => l.rsPeerId.toLowerCase() == to);
+
+  if (location != null) {
+    final name = location.locationName.isEmpty
+        ? location.accountName
+        : '${location.accountName} (${location.locationName})';
+    if (!await _confirmChatForMessage(context, name, topic, node: true)) {
+      return;
+    }
+    if (topic.isNotEmpty) MessagesTabState.offerDraft(location.rsPeerId, topic);
+    if (!context.mounted) return;
+    unawaited(
+      Navigator.of(context)
+          .pushNamed('/peer_chat', arguments: {'location': location}),
+    );
+    return;
+  }
+
+  if (identities.ownIdentity.any((i) => i.mId.toLowerCase() == to)) {
+    _say('This link is for one of your own identities.');
+    return;
+  }
+  final current = identities.currentIdentity;
+  if (current == null) return;
+  try {
+    final details = await getIdDetails(to, token);
+    final identity = details.item1
+        ? details.item2
+        : await _askFriendsForIdentity(token, to);
+    if (!context.mounted) return;
+    if (identity == null) {
+      _say('This link names none of your friends, and no identity your '
+          'friends online know.');
+      return;
+    }
+    final name = (identity.name ?? '').isEmpty ? to : identity.name!;
+    if (!await _confirmChatForMessage(context, name, topic, node: false)) {
+      return;
+    }
+    final chat = await roomChat.getChat(current, identity);
+    final chatId = chat?.chatId;
+    if (chat == null || chatId == null || !context.mounted) return;
+    if (topic.isNotEmpty) MessagesTabState.offerDraft(chatId, topic);
+    unawaited(
+      Navigator.of(context).pushNamed(
+        '/room',
+        arguments: {'isRoom': false, 'chatData': chat},
+      ),
+    );
+  } catch (e) {
+    _say('Could not start a private chat: $e');
+  }
+}
+
+/// The warning before a message link opens a chat: the app has no mailbox.
+Future<bool> _confirmChatForMessage(
+  BuildContext context,
+  String name,
+  String subject, {
+  required bool node,
+}) async {
+  if (!context.mounted) return false;
+  final open = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: const Icon(Icons.warning_amber_rounded),
+      title: const Text('Message link'),
+      content: Text(
+        'This link asks to write a message to $name. The app has no '
+        'mailbox: it opens ${node ? 'your chat with this friend' : 'a private chat with this identity'} '
+        'instead.${subject.isEmpty ? '' : '\n\nThe subject, "$subject", '
+            'is put in the message box.'}',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Open the chat'),
+        ),
+      ],
+    ),
+  );
+  return open == true;
 }
 
 /// Adds the identity whose GXS data an identity link carries.
@@ -474,8 +619,14 @@ String gxsLink(
 ]) {
   final host = kind == GxsContentKind.forums ? 'forum' : 'channel';
   final post = postId == null || postId.isEmpty ? '' : '&msgid=$postId';
-  return 'retroshare://$host?name=${_encode(name)}&id=$groupId$post';
+  final fallback = kind == GxsContentKind.forums ? 'Forum' : 'Channel';
+  return 'retroshare://$host?name=${_encode(_nameOr(name, fallback))}'
+      '&id=$groupId$post';
 }
+
+/// The desktop refuses a forum, channel or room link without a name.
+String _nameOr(String name, String fallback) =>
+    name.trim().isEmpty ? fallback : name;
 
 /// The link of a chat room: its lobby id as the core writes a ChatId, "L"
 /// and 16 hexadecimal digits.
@@ -484,7 +635,8 @@ String chatRoomLink(String name, String lobbyId) {
       .toRadixString(16)
       .toUpperCase()
       .padLeft(16, '0');
-  return 'retroshare://chat_room?name=${_encode(name)}&id=L$hex';
+  return 'retroshare://chat_room?name=${_encode(_nameOr(name, 'Room'))}'
+      '&id=L$hex';
 }
 
 /// The link of an identity, with its data so that the receiver can use it
