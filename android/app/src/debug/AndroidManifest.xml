@@ -8,6 +8,6 @@
     <!-- A debug build installs beside the release one (applicationIdSuffix
          in build.gradle): its own name tells them apart in the launcher. -->
     <application
-        android:label="RS Debug"
+        android:label="RhizoLink Debug"
         tools:replace="android:label" />
 </manifest>
