@@ -229,20 +229,10 @@ class RoomChatLobby with ChangeNotifier {
         if (key == null) continue;
 
         try {
-          var success = false;
-          Identity? id;
-          var retries = 3;
-          do {
-            final tuple = await getIdDetails(key, _authToken);
-            success = tuple.item1;
-            id = tuple.item2;
-            if (!success) {
-              await Future.delayed(const Duration(milliseconds: 200));
-            }
-            retries--;
-          } while (!success && retries > 0);
-
-          participants.add(id);
+          // getIdDetails asks the core for 2 s; a participant whose identity
+          // the core still does not know is left out of the list.
+          final details = await getIdDetails(key, _authToken);
+          if (details.item1) participants.add(details.item2);
         } catch (e) {
           debugPrint('Error fetching details for participant key $key: $e');
         }
