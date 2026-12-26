@@ -92,7 +92,42 @@ void openMessageLink(BuildContext context, String link) {
     unawaited(openWebLink(context, url));
   } else if (lower.startsWith('retroshare://')) {
     unawaited(_openRetroShareLink(context, url));
+  } else {
+    unawaited(_cannotOpen(context, url, 'The app does not know this link.'));
   }
+}
+
+/// Says that [link] does not open, and why. A dialog: a tap on a link is
+/// always answered, and a toast is gone before it is read.
+Future<void> _cannotOpen(BuildContext context, String link, String why) {
+  final name = RsLink.parse(link)?.name ?? '';
+  final shown = name.isEmpty ? link : name;
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('This link cannot be opened'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            shown,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          Text(why),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
 }
 
 void _say(String message) => unawaited(Fluttertoast.showToast(msg: message));
@@ -103,7 +138,14 @@ void _say(String message) => unawaited(Fluttertoast.showToast(msg: message));
 /// attachments, certificate adds a friend. The other kinds say why they do not open (RsLink.notInApp).
 Future<void> _openRetroShareLink(BuildContext context, String url) async {
   final link = RsLink.parse(url);
-  if (link == null) return;
+  final notInApp =
+      link == null ? 'The app cannot read this link.' : link.notInApp;
+  if (link == null || notInApp != null) {
+    return _cannotOpen(context, url, notInApp!);
+  }
+  if (_token(context) == null) {
+    return _cannotOpen(context, url, 'Log in first, then open it again.');
+  }
   switch (link.kind) {
     case 'forum':
       return _openGxsGroup(
@@ -126,7 +168,7 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
         groupData: link['groupdata'],
       );
     case 'chat_room':
-      return _openRoom(context, link['id'], link['name']);
+      return _openRoom(context, url, link['id'], link['name']);
     case 'person':
       return _openPerson(context, link['hash'], link['name']);
     case 'collection':
@@ -152,7 +194,7 @@ Future<void> _openRetroShareLink(BuildContext context, String url) async {
       );
       return;
   }
-  _say(link.notInApp ?? 'The app cannot open this link yet.');
+  return _cannotOpen(context, url, 'The app cannot open this kind of link.');
 }
 
 /// Asks the friends online for news of [kind], then looks again every 2 s,
@@ -392,7 +434,10 @@ Future<void> _openMessageLink(
     return;
   }
   final current = identities.currentIdentity;
-  if (current == null) return;
+  if (current == null) {
+    _say('You need an identity to write to someone: create one in People.');
+    return;
+  }
   try {
     final details = await getIdDetails(to, token);
     final identity = details.item1
@@ -494,6 +539,7 @@ String? _lobbyIdFromLink(String? id) {
 
 Future<void> _openRoom(
   BuildContext context,
+  String url,
   String? id,
   String? name,
 ) async {
@@ -502,10 +548,15 @@ Future<void> _openRoom(
       Provider.of<Identities>(context, listen: false).currentIdentity;
   final chatLobby = Provider.of<ChatLobby>(context, listen: false);
   final roomChat = Provider.of<RoomChatLobby>(context, listen: false);
-  if (current == null) return;
+  if (current == null) {
+    return _cannotOpen(
+      context,
+      url,
+      'You need an identity to enter a chat room: create one in People.',
+    );
+  }
   if (lobbyId == null) {
-    _say('This link is incomplete: it names no room.');
-    return;
+    return _cannotOpen(context, url, 'It is incomplete: it names no room.');
   }
 
   Object? room =
@@ -513,6 +564,7 @@ Future<void> _openRoom(
   // The friends tell which rooms they are in from time to time: a few more
   // looks for a room just made.
   for (var i = 0; room == null && i < 4; i++) {
+    if (i == 1) _say('Looking for the room...');
     if (i > 0) await Future<void>.delayed(const Duration(seconds: 3));
     await chatLobby.fetchAndUpdateUnsubscribed(followUp: false);
     room = chatLobby.unSubscribedlist
@@ -520,13 +572,23 @@ Future<void> _openRoom(
   }
   if (!context.mounted) return;
   if (room == null) {
-    _say('The room ${name ?? ''} is not visible from this phone: a room '
-        'can be joined only when one of your friends online is in it.');
-    return;
+    return _cannotOpen(
+      context,
+      url,
+      'This room is not visible from this phone: a room can be joined only '
+      'when one of your friends online is in it.',
+    );
   }
   try {
     final chat = await roomChat.getChat(current, room);
-    if (chat == null || !context.mounted) return;
+    if (!context.mounted) return;
+    if (chat == null) {
+      return await _cannotOpen(
+        context,
+        url,
+        'The room could not be joined.',
+      );
+    }
     if (room is! Chat) chatLobby.recordJoinedChat(chat);
     unawaited(
       Navigator.of(context).pushNamed(

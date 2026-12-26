@@ -81,8 +81,18 @@ class RsLink {
   /// Old kinds the desktop no longer handles.
   bool get isObsolete => kind == 'public_msg' || kind == 'private_chat';
 
-  /// Why the app does not open this kind, or null when it does.
+  /// A distant chat room: its link carries an invitation, or the 32 digits of
+  /// its id (an ordinary room has "L" and 16 digits).
+  bool get isDistantRoom =>
+      kind == 'chat_room' &&
+      (params.containsKey('invitation') ||
+          RegExp(r'^[0-9a-fA-F]{32}$').hasMatch(params['id']?.trim() ?? ''));
+
+  /// Why the app does not open this link, or null when it does.
   String? get notInApp => switch (kind) {
+        'chat_room' when isDistantRoom =>
+          'This is the link of a distant chat room. The phone app has no '
+              'distant chat rooms yet: open the link on your computer.',
         'file' || 'extra' || 'certificate' || 'person' || 'identity' => null,
         'forum' || 'channel' || 'chat_room' => null,
         'collection' || 'message' || 'circle' || 'posted' => null,
