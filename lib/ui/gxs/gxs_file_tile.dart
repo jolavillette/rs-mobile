@@ -8,6 +8,7 @@ import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/common/rs_tokens.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
+import 'package:share_plus/share_plus.dart';
 
 enum _FileState { unknown, absent, downloading, complete }
 
@@ -78,7 +79,7 @@ class _GxsFileTileState extends State<GxsFileTile> {
       if (!mounted) return;
       final info = response['info'];
       if (!_ok(response['retval']) || info is! Map) {
-        _show(_FileState.absent);
+        await _absentOrFinished();
         return;
       }
       final status = _int(info['downloadStatus'], 0);
@@ -94,11 +95,62 @@ class _GxsFileTileState extends State<GxsFileTile> {
         _rate = rate is num ? rate.toDouble() : 0;
         _show(_FileState.downloading);
       } else {
-        _show(_FileState.absent);
+        await _absentOrFinished();
       }
     } catch (error) {
       debugPrint('File ${widget.file.hash}: $error');
     }
+  }
+
+  /// The core's downloads directory, asked once.
+  static String? _downloadDirectory;
+
+  /// The core forgets a finished transfer after a while: the file then is
+  /// only in its downloads directory, under its name or "name (n).ext" when
+  /// that name was taken. Found there with the right size, it is complete;
+  /// without this, the page offered to download it again and could not open
+  /// it.
+  Future<void> _absentOrFinished() async {
+    final token = _token;
+    if (token != null && _downloadDirectory == null) {
+      try {
+        final response = await rsApiCall(
+          '/rsFiles/getDownloadDirectory',
+          authToken: token,
+        );
+        final dir = response['retval'];
+        if (dir is String && dir.isNotEmpty) _downloadDirectory = dir;
+      } catch (error) {
+        debugPrint('Downloads directory: $error');
+      }
+    }
+    final dir = _downloadDirectory;
+    if (dir != null) {
+      final name = widget.file.name;
+      final dot = name.lastIndexOf('.');
+      final base = dot > 0 ? name.substring(0, dot) : name;
+      final ext = dot > 0 ? name.substring(dot) : '';
+      for (final candidate in [
+        name,
+        for (var n = 1; n <= 5; n++) '$base ($n)$ext',
+      ]) {
+        final file = File(dir.endsWith('/') ? '$dir$candidate' : '$dir/$candidate');
+        if (file.existsSync() && file.lengthSync() == widget.file.size) {
+          _path = file.path;
+          if (mounted) _show(_FileState.complete);
+          return;
+        }
+      }
+    }
+    if (mounted) _show(_FileState.absent);
+  }
+
+  /// A finished file can be shared or saved elsewhere (Files, Drive...):
+  /// it sits in the app's own storage, which nothing else can see.
+  Future<void> _shareFile() async {
+    final path = _path;
+    if (path == null || !File(path).existsSync()) return;
+    await SharePlus.instance.share(ShareParams(files: [XFile(path)]));
   }
 
   /// The file's place on the phone: the core gives its directory, or its
@@ -238,7 +290,8 @@ class _GxsFileTileState extends State<GxsFileTile> {
               _FileState.downloading =>
                 '${(_progress * 100).toStringAsFixed(2)} % of $size · '
                     '${_rate.toStringAsFixed(2)} kB/s',
-              _FileState.complete => '$size · on this phone',
+              _FileState.complete =>
+                '$size · in RhizoLink · long press to save or share',
               _ => size,
             },
             style: TextStyle(fontSize: RsScale.tMeta, color: rs.inkDim),
@@ -268,6 +321,8 @@ class _GxsFileTileState extends State<GxsFileTile> {
             onPressed: _openFile,
           ),
       },
+      onTap: _state == _FileState.complete ? _openFile : null,
+      onLongPress: _state == _FileState.complete ? _shareFile : null,
     );
   }
 }
