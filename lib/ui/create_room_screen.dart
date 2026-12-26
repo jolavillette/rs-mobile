@@ -10,6 +10,11 @@ import 'package:retroshare/provider/room.dart';
 import 'package:retroshare/provider/subscribed.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 
+/// Room creation is greyed out until its screen is redone in two steps (the
+/// room, then its participants), as on the desktop (user, 2026-12-13).
+const bool _roomCreationEnabled = false;
+const Animation<double> _greyedOut = AlwaysStoppedAnimation<double>(0.38);
+
 class CreateRoomScreen extends StatefulWidget {
   const CreateRoomScreen({super.key});
 
@@ -612,17 +617,21 @@ class CreateRoomScreenState extends State<CreateRoomScreen>
                             animation: _animationController,
                             builder: (BuildContext context, Widget? child) {
                               return GestureDetector(
-                                onTap: () {
-                                  _animationController.forward();
-                                  setState(() {
-                                    _isRoomCreation = true;
-                                  });
-                                },
+                                onTap: _roomCreationEnabled
+                                    ? () {
+                                        _animationController.forward();
+                                        setState(() {
+                                          _isRoomCreation = true;
+                                        });
+                                      }
+                                    : null,
                                 child: Container(
                                   color: Theme.of(context).colorScheme.surface,
                                   height: _buttonHeightAnimation.value,
                                   child: FadeTransition(
-                                    opacity: _buttonFadeAnimation,
+                                    opacity: _roomCreationEnabled
+                                        ? _buttonFadeAnimation
+                                        : _greyedOut,
                                     child: Row(
                                       children: <Widget>[
                                         SizedBox(
