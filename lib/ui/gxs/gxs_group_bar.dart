@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/common/rs_tokens.dart';
+import 'package:retroshare/ui/gxs/gxs_body.dart';
 
 /// What a forum or channel page shows above its posts: the description and
 /// the button to subscribe to it or unsubscribe from it.
@@ -20,6 +23,9 @@ class GxsGroupBar extends StatelessWidget {
   final bool busy;
   final void Function(bool subscribe) onSubscribe;
 
+  static final _withLink =
+      RegExp(r'(https?://|www\.|retroshare://)', caseSensitive: false);
+
   @override
   Widget build(BuildContext context) {
     final rs = context.rs;
@@ -31,12 +37,21 @@ class GxsGroupBar extends StatelessWidget {
           if (description.trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: RsScale.s3),
-              child: Text(
-                description.trim(),
-                maxLines: 6,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: RsScale.tRow, color: rs.inkBody),
-              ),
+              // With a link, drawn as a post so that the link opens and has
+              // its menu; else six lines at most.
+              child: _withLink.hasMatch(description)
+                  ? GxsBody(
+                      const HtmlEscape(HtmlEscapeMode.element)
+                          .convert(description.trim())
+                          .replaceAll('\n', '<br/>'),
+                    )
+                  : Text(
+                      description.trim(),
+                      maxLines: 6,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          TextStyle(fontSize: RsScale.tRow, color: rs.inkBody),
+                    ),
             ),
           if (!subscribed)
             Padding(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:retroshare/common/image_actions.dart';
 import 'package:retroshare/common/retroshare_links.dart';
+import 'package:retroshare/common/rs_link.dart';
 import 'package:retroshare/ui/room/message_delegate.dart'
     show FileAttachmentWidget, FullScreenPictureViewer;
 
@@ -90,18 +91,12 @@ class GxsBody extends StatelessWidget {
 
 /// The name, size and hash of a RetroShare file link, or null.
 (String, int, String)? _fileLink(String? href) {
-  if (href == null) return null;
-  final uri = Uri.tryParse(href.trim().replaceAll('&amp;', '&'));
-  if (uri == null ||
-      uri.scheme.toLowerCase() != 'retroshare' ||
-      !{'file', 'extra'}.contains(uri.host.toLowerCase())) {
-    return null;
-  }
-  final hash = uri.queryParameters['hash'] ?? '';
-  if (hash.isEmpty) return null;
+  final link = RsLink.parse(href);
+  final hash = link?['hash'] ?? '';
+  if (link == null || !link.isFile || hash.isEmpty) return null;
   return (
-    uri.queryParameters['name'] ?? 'Unknown file',
-    int.tryParse(uri.queryParameters['size'] ?? '') ?? 0,
+    link.name.isEmpty ? 'Unknown file' : link.name,
+    int.tryParse(link['size'] ?? '') ?? 0,
     hash,
   );
 }
