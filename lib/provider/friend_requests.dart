@@ -172,6 +172,8 @@ class FriendRequests extends ChangeNotifier {
         body: '${describe(request)} wants to be your friend. '
             'Open Home to accept or refuse.',
         notificationDetails: const NotificationDetails(android: android),
+        // A tap opens Home, where the request is.
+        payload: 'home',
       );
     } catch (e) {
       debugPrint('Cannot show the friend request: $e');
