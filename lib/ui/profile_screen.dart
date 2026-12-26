@@ -27,6 +27,8 @@ class ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: appBar(isOwnIdentity ? 'My Identity' : 'Identity Details', context),
       body: SingleChildScrollView(
+        // Down to above the system navigation bar.
+        padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
         child: Column(
           children: <Widget>[
             const SizedBox(height: 10),
