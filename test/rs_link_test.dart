@@ -81,6 +81,22 @@ void main() {
       }
     });
 
+    test('a distant chat room is told from an ordinary one', () {
+      const id = 'fa08cb6bd24b2d279c566a69b7f808e3';
+      for (final url in [
+        'retroshare://chat_room?name=DCR1&id=$id&invitation=AAB%2Bcd%3D%3D',
+        'retroshare://chat_room?name=DCR1&id=$id',
+      ]) {
+        final link = RsLink.parse(url)!;
+        expect(link.isDistantRoom, isTrue);
+        expect(link.notInApp, contains('distant chat room'));
+      }
+      final room =
+          RsLink.parse('retroshare://chat_room?name=r&id=L0123456789ABCDEF')!;
+      expect(room.isDistantRoom, isFalse);
+      expect(room.notInApp, isNull);
+    });
+
     test('a malformed percent sign does not throw', () {
       final link = RsLink.parse('retroshare://file?name=100%&hash=h')!;
       expect(link.name, '100%');
